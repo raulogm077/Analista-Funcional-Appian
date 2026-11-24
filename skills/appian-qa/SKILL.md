@@ -83,7 +83,7 @@ Cada orden de SAIL CLI y de `qa.py` se espera en primer plano hasta que termina,
      hasta que dé lo mismo dos veces.
    Un escenario que no se ve en pantalla (lo que manda una integración, un proceso nocturno) no lleva guion: dilo, lo
    cubren los casos de prueba.
-3. **La unidad entera**: `python3 <skill>/scripts/qa.py repetir <p> <U>`. Escribe `qa/<U>/resultado.json`, y la issue de
+3. **La unidad entera**, si tiene guiones: `python3 <skill>/scripts/qa.py repetir <p> <U>`. Escribe `qa/<U>/resultado.json`, y la issue de
    cada escenario que falla vuelve a pendiente: `indice.py issues <p> <U>` de `appian-functional-analyst` lo enseña, y la
    da otra vez con `--siguiente`. Quien la corrige repite los guiones. Un fallo en el «dado» puede venir de otra issue,
    la que construyó lo que se prepara: míralo antes de reabrir la del escenario. Un fallo que viene de SAIL CLI y no de

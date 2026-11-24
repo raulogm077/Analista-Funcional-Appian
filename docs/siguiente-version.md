@@ -54,6 +54,9 @@ método con datos ficticios; y las galerías HTML de `appian-prototipos/galerias
   Raúl quitar los que ya nadie sepa explicar. Mirar también si la frase de `CLAUDE.md` que manda apuntar aquí debe
   decirlo. Resultado esperado: una persona o una sesión nueva que abra un punto puede empezar a trabajar en él sin
   preguntar de qué se trataba. [repositorio · sesión]
+- **Regresión por impacto: probarla con el plugin cargado.** La regla de `cambios.md` §6 y `appian-qa` solo se probó leyendo
+  la rama (`evaluaciones.md`): falta un evolutivo de prueba en `Pruebas-plugin`, con Bash y Appian, que la recorra de
+  punta a punta (quién elige los guiones, qué se repite, cómo quedan las issues). [QA · flujo]
 - **Regresión por impacto: repetir la comparación con todas las cuentas.** La regla ya está en `cambios.md` §6 y en
   `appian-qa` (`evaluaciones.md`). En C4 y C5 la completa ejecutó 21 de 23 guiones por la cuenta dem.gestor2 sin
   sesión; cuando haya otra medida, con todas. [QA]
