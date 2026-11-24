@@ -7,7 +7,7 @@ lista no autoriza publicar, desplegar, enviar ni borrar.
 Cada pendiente explica el problema, qué hay que hacer y el resultado esperado, conservando los acuerdos de la
 conversación. Si el detalle ya está bien explicado en otro documento, se enlaza desde el punto en lugar de repetirlo.
 
-**Ahora:** `main` lleva la campaña «el método de punta a punta» (PR #25 y #26, 24-nov). Con C4 y C5 medidos (un cambio aislado y uno compartido sobre FOR, `evaluaciones.md`), toca escribir la regla de regresión en F8 y en `appian-qa` (§2). El trabajo «adaptarse a las actualizaciones de Appian» (rama `raul/estrategia-actualizaciones-appian`) y el PR #24 de diagramas se ponen al día sobre `main`; al unir el primero, se repiten los cinco guiones de FOR que falló la herramienta (§2).
+**Ahora:** `main` lleva la campaña «el método de punta a punta» (PR #25 y #26), C4 y C5 (un cambio aislado y uno compartido sobre FOR) y la regla de regresión por impacto en `cambios.md` §6 y `appian-qa` (`evaluaciones.md`). El trabajo «adaptarse a las actualizaciones de Appian» (rama `raul/estrategia-actualizaciones-appian`) y el PR #24 de diagramas se ponen al día sobre `main`; al unir el primero, se repiten los cinco guiones de FOR que falló la herramienta (§2).
 
 ## 1. Del trabajo anterior
 
@@ -54,17 +54,9 @@ método con datos ficticios; y las galerías HTML de `appian-prototipos/galerias
   Raúl quitar los que ya nadie sepa explicar. Mirar también si la frase de `CLAUDE.md` que manda apuntar aquí debe
   decirlo. Resultado esperado: una persona o una sesión nueva que abra un punto puede empezar a trabajar en él sin
   preguntar de qué se trataba. [repositorio · sesión]
-- **Regresión en un evolutivo: escribir la regla en F8 y en la skill de QA.** Decisión de Raúl (7-nov): repetir según
-  el impacto real del cambio (presentación, lo afectado; una regla, acción o filtro, sus casos y los escenarios de otros
-  flujos y roles que puedan verse afectados; transversal o sin acotar, todo), las pruebas de cada issue al construir y
-  la regresión seleccionada en el QA del evolutivo; F9, completa. Medidos ya un cambio aislado (C4) y uno compartido
-  (C5, `evaluaciones.md`): en C4 ninguna pasada vio una regresión de la app (no se sembró ningún fallo); en C5 la
-  seleccionada y la completa detectaron los dos efectos de la única mutación sembrada. En las dos, la completa ejecutó
-  21 de 23 guiones (dem.gestor2 sin sesión). La seleccionada tardó un 46 % menos en C4 y un 26 % menos en C5; la
-  completa también varió (465 s y 356 s). Qué falta: escribirlo en F8 y en `appian-qa` como lo decidió Raúl, con la
-  selección por comportamiento e impacto real (`getObjectDependents` es una pista para encontrar lo afectado, no el
-  criterio), con sus límites (si SAIL CLI o el Dev MCP cambiaron desde la última completa, completa) y probarlo con el
-  plugin cargado; y repetir la comparación con todas las cuentas con sesión. [flujo · QA]
+- **Regresión por impacto: repetir la comparación con todas las cuentas.** La regla ya está en `cambios.md` §6 y en
+  `appian-qa` (`evaluaciones.md`). En C4 y C5 la completa ejecutó 21 de 23 guiones por la cuenta dem.gestor2 sin
+  sesión; cuando haya otra medida, con todas. [QA]
 - **Un fallo de QA se clasifica antes de reabrir su issue.** En C4, cinco guiones de FOR fallaron porque SAIL CLI
   26.9.15 no deja enviar un formulario con un campo obligatorio vacío o con una validación, justo lo que esos guiones
   provocan para ver el mensaje; `qa.py repetir` devolvió a pendiente ISS-03 e ISS-06 de `formacion` sin que FOR
