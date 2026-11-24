@@ -87,10 +87,13 @@ Cada orden de SAIL CLI y de `qa.py` se espera en primer plano hasta que termina,
    cada escenario que falla vuelve a pendiente: `indice.py issues <p> <U>` de `appian-functional-analyst` lo enseña, y la
    da otra vez con `--siguiente`. Quien la corrige repite los guiones. Un fallo en el «dado» puede venir de otra issue,
    la que construyó lo que se prepara: míralo antes de reabrir la del escenario. Un fallo que viene de SAIL CLI y no de
-   la aplicación (un envío que la herramienta ya no deja hacer) tampoco es un defecto de la issue: dilo en la entrega.
+   la aplicación (un envío que la herramienta ya no deja hacer) tampoco es un defecto de la issue: `qa.py` la deja
+   pendiente igual; dilo en la entrega como un bloqueo de la verificación, no como un fallo de la app, y no quites ni
+   cambies el guion para que pase.
    **En un evolutivo**, además, la regresión por impacto: los guiones de otras unidades que recorren lo que cambia la
    unidad (paso 4 del §6 de `cambios.md`, en `appian-functional-analyst`), con `qa.py repetir <p> <otra U>
-   --escenario …`.
+   --escenario …`. Si la unidad no tiene escenarios propios, no se le escriben guiones: los pasos 2 y 3 no van, solo
+   esa regresión.
 4. **Entregar**, en pocas líneas: cada escenario y su resultado, de cada fallo qué se esperaba y qué salió, y lo que SAIL
    CLI no ve (las pantallas que recorrió, para que una persona mire en el navegador cómo se ven). Confirma y sube
    `qa/<U>/` (`git commit` y, si hay remoto y está autorizado subir, `git push`). Con la unidad sin fallos y sus documentos al día (F8) se marca construida; `proyecto.py … construida` avisa,

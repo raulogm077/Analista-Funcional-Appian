@@ -311,7 +311,8 @@ del índice: si no se pudo subir, la salida dice que solo quedó en esa copia.
    **Regresión por impacto**, antes de marcar la unidad, también sin escenarios propios: se repiten los guiones de otras
    unidades que recorren lo que cambia, según su comportamiento: un cambio de presentación, la pantalla; una regla,
    acción o filtro, sus casos y los escenarios de otros flujos y roles que pasan por ella; uno transversal o sin acotar,
-   todos. Los elige quien construye, que conoce el cambio (`getObjectDependents` de lo que cambia ayuda a encontrarlo),
+   todos. Cuenta también lo que un guion recorre para preparar su «dado» (una prueba de consultar que antes decide una
+   solicitud pasa por decidir). Los elige quien construye, que conoce el cambio (`getObjectDependents` de lo que cambia ayuda a encontrarlo),
    y se los pasa al QA con lo que cambió: `qa.py repetir <p> <otra U> --escenario …` de `appian-qa`. Si un cambio de
    SAIL CLI o del Dev MCP deja en duda esos resultados, todos. La completa sigue en el paso 6 (F9).
 5. **Marcar**, con todas hechas, su QA y los documentos al día (F8): `proyecto.py cambio <p> EV-02 construida` (la orden de la última issue la
