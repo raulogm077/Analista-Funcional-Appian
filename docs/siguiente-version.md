@@ -54,9 +54,9 @@ método con datos ficticios; y las galerías HTML de `appian-prototipos/galerias
   Raúl quitar los que ya nadie sepa explicar. Mirar también si la frase de `CLAUDE.md` que manda apuntar aquí debe
   decirlo. Resultado esperado: una persona o una sesión nueva que abra un punto puede empezar a trabajar en él sin
   preguntar de qué se trataba. [repositorio · sesión]
-- **Regresión por impacto: repetir la elección real tras corregir el criterio del «dado».** La prueba con el plugin
-  cargado dejó fuera 4 de 11 guiones (`evaluaciones.md`); el criterio ya está corregido, falta una pasada real que lo
-  confirme. [QA]
+- **Regresión por impacto: una prueba integrada en vivo.** La selección con el plugin cargado ya está validada en solo
+  lectura tras corregir el criterio del «dado» (`evaluaciones.md`); falta un evolutivo real en `Pruebas-plugin` que la
+  recorra con QA y Appian. [QA]
 - **Regresión por impacto: repetir la comparación con todas las cuentas.** La regla ya está en `cambios.md` §6 y en
   `appian-qa` (`evaluaciones.md`). En C4 y C5 la completa ejecutó 21 de 23 guiones por la cuenta dem.gestor2 sin
   sesión; cuando haya otra medida, con todas. [QA]
