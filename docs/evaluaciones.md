@@ -283,3 +283,11 @@ La extracción no usa `getObjectDependents`: su parámetro `object` no se deduce
 manual (`dependientes_de` lo dice). En P5, los dependientes pedidos a mano coincidieron con las aristas del grafo; en
 P5b, `calledBy` salió 0 donde la llamada a mano daba una constante, y quedó sin comprobar si al grafo le falta esa
 arista. `verificar` sí la usa para los casos de lo que depende de una issue.
+
+## Plantilla del DF del cliente: lo que pidió un proyecto de prueba (rama `yaroslav/plantilla-DF-cliente`)
+
+El proyecto de prueba queda fuera del repositorio.
+
+| Punto | Commit | Prueba y alcance |
+|---|---|---|
+| Reglas comunes y fichas de actividad como las que valida el cliente | (este commit) | Lo pidió la persona que revisa el DF: las reglas comunes salían en el Word como texto corrido (el script quitaba las viñetas y aplanaba las subviñetas); las fichas llevaban negritas en «Entrada:», «Arranque:»…; y faltaba arriba de cada ficha la actividad en el flujo. Ahora: `df_cliente_docx.py` saca las viñetas y subviñetas con sangría francesa y tabulador, en las reglas y en las celdas de las fichas, deja en negrita solo el identificador y pone la imagen de la actividad, pequeña y a la derecha, sobre su ficha; `diagrama.py actividades` recorta del `.drawio` cada actividad pedida (`--nombre`, `--pagina`), sola, sin las flechas ni las formas que la tocan. La plantilla define la regla común (lo que vale en más de una actividad: acciones de todos los pasos, cancelar, pausar…, con dónde, quién y hasta cuándo) y dice que las fichas no la repiten; el ejemplo de ficha, en viñetas («- Entrada: … / …», subviñetas por acción). Pruebas nuevas: tres en el selftest del analista (viñetas con su sangría, solo el identificador en negrita aunque el Markdown traiga `**`, imagen encima y a la derecha) y una en el de diagramas (los PNG pedidos y aviso del que falta). **En el caso real**: las siete actividades del diagrama del proyecto recortadas y el Word generado, mirado en PDF: reglas con viñetas y una ficha reescrita como el ejemplo del cliente. Límites: reescribir el contenido de las reglas y las fichas del proyecto es trabajo del proyecto; un icono que es otra forma encima de la actividad no sale en el recorte; en este equipo, dos pruebas del selftest de diagramas fallan igual sin el cambio (carpetas temporales de Playwright) |

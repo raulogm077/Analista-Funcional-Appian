@@ -8,6 +8,8 @@ Uso:
   diagrama.py comparar X.drawio [--aceptar] [--json]        qué se cambió a mano respecto a X.json
   diagrama.py png X.drawio                                  vuelve a generar X.png
   diagrama.py bpmn X.drawio [-o X.bpmn]                     exporta BPMN 2.0 con posiciones
+  diagrama.py actividades X.drawio [-o carpeta] [--pagina N] [--nombre «Actividad»]…
+                                                            un PNG por actividad, recortada del flujo
   diagrama.py validar proceso.json                          solo valida el JSON
 
 Junto a cada X.drawio viven X.png (para el documento; X-1.png, X-2.png… si está en tramos) y X.json (el proceso según
@@ -939,6 +941,71 @@ def png(a):
     return 0 if _imagen(a.drawio, cambiado=False) else 2
 
 
+def _texto_forma(html):
+    """El texto visible de la etiqueta de una forma de draw.io (puede llevar HTML)."""
+    import html as _h
+    t = re.sub(r"<br\s*/?>|</(div|p)>", " ", html or "", flags=re.I)
+    return re.sub(r"\s+", " ", _h.unescape(re.sub(r"<[^>]+>", "", t))).strip()
+
+
+def _slug(t):
+    import unicodedata
+    t = unicodedata.normalize("NFKD", t).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9.]+", "-", t).strip("-.")[:80] or "actividad"
+
+
+NO_ACTIVIDAD = ("swimlane", "text;", "ellipse", "rhombus", "edgeLabel", "group", "shape=note", "shape=mxgraph.bpmn.event",
+                "shape=mxgraph.bpmn.gateway", "shape=table", "line;", "image;")
+
+
+def actividades(a):
+    """Un PNG por actividad del diagrama, recortada del flujo, para la ficha de cada actividad del DF del cliente."""
+    f = dm.Fichero(str(a.drawio))
+    if a.pagina:
+        elegidas = [d for k, d in enumerate(f.diagramas, 1) if a.pagina in (str(k), d.get("name"))]
+        if not elegidas:
+            raise dm.ErrorProceso(f"no hay ninguna página «{a.pagina}»: " + ", ".join(
+                f"{k} «{d.get('name')}»" for k, d in enumerate(f.diagramas, 1)))
+        modelo = f._modelo(elegidas[0])
+    else:
+        modelo = f.hojas[0][1]
+    xml = ET.tostring(modelo, encoding="unicode")
+    carpeta = pathlib.Path(a.o) if a.o else pathlib.Path(a.drawio).with_name(pathlib.Path(a.drawio).stem + "-actividades")
+    carpeta.mkdir(parents=True, exist_ok=True)
+    buscadas = {_slug(n): n for n in (a.nombre or [])}
+    faltan = dict(buscadas)
+
+    def elegir(formas):
+        out, usados = [], set()
+        for fo in sorted(formas, key=lambda x: (round(x["y"] / 40), x["x"])):
+            texto = _texto_forma(fo["label"])
+            if not texto:
+                continue
+            clave = _slug(texto)
+            if buscadas:
+                cual = clave if clave in buscadas else None
+                if not cual:
+                    continue
+                faltan.pop(cual, None)
+            elif any(x in fo["style"] for x in NO_ACTIVIDAD) or fo["w"] < 60 or fo["h"] < 30 or len(texto) > 120:
+                continue
+            nombre = clave
+            k = 2
+            while nombre in usados:
+                nombre, k = f"{clave}-{k}", k + 1
+            usados.add(nombre)
+            out.append((dict(fo, texto=texto), carpeta / f"{nombre}.png"))
+        return out
+
+    hechos = navegador.recortar_celdas(xml, elegir)
+    print(f"OK {len(hechos)} actividades en {carpeta}")
+    for fo, destino in hechos:
+        print(f"   {destino.name}  ←  {fo['texto']}")
+    for n in faltan.values():
+        print(f"aviso: no hay ninguna forma con el texto «{n}»")
+    return 0 if hechos and not faltan else 1
+
+
 def validar(a):
     if _informe_validacion(dm.cargar_json(a.proceso)):
         print("OK: el proceso se puede dibujar")
@@ -967,6 +1034,8 @@ def main():
     s = sub.add_parser("leer"); s.add_argument("drawio"); s.add_argument("--posiciones", action="store_true"); s.set_defaults(fn=leer)
     s = sub.add_parser("comparar"); s.add_argument("drawio"); s.add_argument("--aceptar", action="store_true"); s.add_argument("--json", action="store_true"); s.set_defaults(fn=comparar)
     s = sub.add_parser("png"); s.add_argument("drawio"); s.set_defaults(fn=png)
+    s = sub.add_parser("actividades"); s.add_argument("drawio"); s.add_argument("-o"); s.add_argument("--pagina")
+    s.add_argument("--nombre", action="append"); s.set_defaults(fn=actividades)
     s = sub.add_parser("bpmn"); s.add_argument("drawio"); s.add_argument("-o"); s.set_defaults(fn=bpmn)
     s = sub.add_parser("validar"); s.add_argument("proceso"); s.set_defaults(fn=validar)
     a = ap.parse_args()

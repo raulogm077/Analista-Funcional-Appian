@@ -150,10 +150,19 @@ resolución, y termina con la solicitud autorizada, denegada o archivada.
 
 ##### Regla común 2 · Cancelar la solicitud
 
-- La unidad solicitante puede cancelar su solicitud en cualquier estado anterior a "Resuelta".
-- Al cancelarla, la solicitud pasa al estado "Cancelada", deja de recibir tareas y se envía la notificación de
-  cancelación. La cancelación es definitiva: la solicitud no puede reabrirse.
-- Si la solicitud tenía una consulta abierta con otra unidad, la consulta se cierra con la fecha de cancelación.
+- Disponible en la ficha de la solicitud, en cualquier paso, mientras no esté en "Resuelta".
+- Pueden cancelarla la Unidad solicitante y el Área de autorizaciones.
+- Al cancelarla, con el motivo obligatorio:
+  - la solicitud pasa al estado "Cancelada" y su tarea abierta se cierra;
+  - se envía la notificación de cancelación.
+- La cancelación es definitiva: la solicitud queda en modo consulta, con su documentación, y no puede reabrirse.
+- Si tenía una consulta abierta con otra unidad, la consulta se cierra con la fecha de cancelación.
+
+##### Regla común 3 · Acciones de todos los pasos
+
+- En todas las actividades con tarea están, además de las acciones propias del paso:
+  - "Guardar información": guarda lo introducido sin avanzar; la tarea sigue en la bandeja y el estado no cambia;
+  - "Consultar al usuario seleccionado": envía la consulta preparada a otro usuario; la solicitud sigue en su paso.
 ```
 
 - Un párrafo con el flujo futuro: el evento que lo inicia, las fases y el resultado final.
@@ -166,33 +175,49 @@ resolución, y termina con la solicitud autorizada, denegada o archivada.
 - **Un flujo grande** se parte: primero una visión general con todas las fases y después un diagrama por fase, cada
   uno con su pie y las actividades que abarca («Actividades ACT-03 a ACT-08»). Si el diagrama distingue tipos de
   estado o subestado (obligatorio, opcional, automático), la leyenda va con él.
-- **Lógica general del flujo**: lo que vale en todo el flujo o en varias actividades (estados y etiquetas, plazos,
-  asignación, cancelar, pausar y reanudar, volver atrás, cómo se muestra algo en todas las tareas). Una regla por
-  `##### Regla común n · Título`. En el Word, la primera columna lleva «REGLA COMÚN n» y, debajo, su título en
-  mayúsculas; la segunda, solo su texto. Cada regla:
-  - cuándo aplica (en qué estados, mientras qué no haya pasado);
-  - qué pasa, en orden, con los estados y etiquetas exactos;
+- **Lógica general del flujo: las reglas comunes.** Una regla común es lo que vale en más de una actividad y se dice
+  una sola vez, aparte de las fichas de 2.2. Si algo se escribiría igual en dos o más fichas, es una regla común:
+  - los estados y las etiquetas, los plazos y la asignación de las tareas;
+  - las acciones que están en todos los pasos (guardar la información, consultar a otro usuario);
+  - lo que corta el flujo desde cualquier paso: cancelar, pausar y reanudar, volver atrás;
+  - lo que se muestra o se exige igual en todas las tareas.
+- **Una regla por `##### Regla común n · Título`**. El título dice lo que regula, con el nombre de la acción si es una
+  («Cancelar la solicitud»). En el Word, la primera columna lleva «REGLA COMÚN n» y, debajo, su título en mayúsculas; la
+  segunda, solo su texto.
+- **Escrita en viñetas, nunca en un párrafo corrido**: una idea por viñeta y, para enumerar (estados, roles, pasos, lo
+  que pasa al hacer algo), subviñetas con dos espacios delante. En el Word salen con sus viñetas y su sangría. Cada
+  regla dice, en este orden:
+  - dónde y cuándo aplica: en qué actividades o desde qué pantalla (la ficha, la tarea, la cabecera) y hasta cuándo
+    («mientras la solicitud no esté resuelta»);
+  - quién puede hacerlo, con los roles de 2.4.1;
+  - qué pasa, en orden, con los estados, las etiquetas y las notificaciones exactos;
   - qué no cambia o qué no se puede hacer después;
   - los casos límite (qué pasa si coincide con otra regla, si es la última, si ya terminó).
-  Lo que dice una regla común no se repite en las actividades: se cita («ver regla común "Plazos"»).
+- **Las actividades no la repiten**: ni en la Descripción, ni en Estados de salida, ni en Formas de finalización. Lo que
+  corta el flujo en cualquier paso (cancelar, pausar) se describe solo en su regla. Si una actividad es una excepción
+  (en ella no se puede cancelar), la ficha lo dice en una línea; si hace falta remitir a la regla, se cita por su
+  nombre («ver regla común "Plazos"»).
 
 ### 2.2 Descripción de actividades
 
 Para qué lo lee el cliente: validar, paso a paso, quién hace qué, cuándo empieza, cómo termina y adónde lleva.
 
 Una ficha por actividad del diagrama, en el orden del flujo, con el identificador del cliente si tiene uno (si no,
-`ACT-nn`) y el mismo nombre que el diagrama. Diez filas, en este orden:
+`ACT-nn`) y el mismo nombre que el diagrama. Encima de la tabla, la actividad recortada del flujo; después, diez filas,
+en este orden:
 
 ```markdown
 #### ACT-03 Revisar la solicitud
 
+![Revisar la solicitud](diagramas/actividades/revisar-la-solicitud.png)
+
 | Campo | Valor |
 |---|---|
-| Descripción | En este paso, el Área de autorizaciones comprueba que la solicitud está completa y que la documentación es válida.<br>Se llega desde el registro de la solicitud y, si se devolvió, desde su subsanación.<br>Si falta algo, la devuelve a la Unidad solicitante con el motivo; si está completa, la pasa a resolución. |
+| Descripción | - En este paso, el Área de autorizaciones comprueba que la solicitud está completa y que la documentación es válida.<br>- Se llega desde el registro de la solicitud y, si se devolvió, desde su subsanación.<br>- Si falta algo, la devuelve a la Unidad solicitante con el motivo; si está completa, la pasa a resolución. |
 | Actores | Área de autorizaciones |
-| Entrada / Salida | **Entrada:**<br>- Solicitud enviada desde Registrar la solicitud (ACT-02).<br>- Solicitud subsanada desde Subsanar la solicitud (ACT-04).<br>**Salida:**<br>- Solicitud devuelta: Subsanar la solicitud (ACT-04).<br>- Solicitud completa: Resolver la solicitud (ACT-05). |
-| Estados de la entrada / Estados de salida | **Entrada:** En revisión / Pendiente de revisar.<br>**Salida** (según la acción seleccionada):<br>- Acción "Devolver" → Pendiente de subsanar / Devuelta.<br>- Acción "Pasar a resolución" → En resolución / Pendiente de resolver. |
-| Formas de arranque / Formas de finalización | **Arranque:**<br>- Acción "Enviar" de la Unidad solicitante en Registrar la solicitud (ACT-02).<br>- Acción "Reenviar" de la Unidad solicitante en Subsanar la solicitud (ACT-04), una vez corregido lo que faltaba.<br>**Finalización:**<br>- Acción "Devolver", con el motivo obligatorio: la solicitud pasa a Subsanar la solicitud (ACT-04).<br>- Acción "Pasar a resolución": la solicitud pasa a Resolver la solicitud (ACT-05).<br>- Cancelación de la solicitud por la Unidad solicitante, en cualquier momento (ver regla común "Cancelar la solicitud"). |
+| Entrada / Salida | - Entrada: Registrar la solicitud (ACT-02) / Subsanar la solicitud (ACT-04).<br>- Salida: Subsanar la solicitud (ACT-04) / Resolver la solicitud (ACT-05). |
+| Estados de la entrada / Estados de salida | - Entrada: En revisión / Pendiente de revisar.<br>- Salida:<br>  - Acción "Devolver" → Pendiente de subsanar / Devuelta.<br>  - Acción "Pasar a resolución" → En resolución / Pendiente de resolver. |
+| Formas de arranque / Formas de finalización | - Arranque: Acción "Enviar" en Registrar la solicitud (ACT-02) / Acción "Reenviar" en Subsanar la solicitud (ACT-04).<br>- Finalización: Acción "Devolver", con el motivo obligatorio / Acción "Pasar a resolución". |
 | Lógica de asignación | La tarea llega a la bandeja común del Área de autorizaciones y es de quien la abre primero; mientras la tiene abierta, nadie más puede tomarla. |
 | Documentos | Memoria de la actividad, plano del espacio. |
 | Reglas de negocio | - Para devolver es obligatorio escribir el motivo.<br>- Una solicitud solo puede devolverse dos veces; a la tercera, se resuelve. |
@@ -200,13 +225,19 @@ Una ficha por actividad del diagrama, en el orden del flujo, con el identificado
 | Ejecución esperada | 5 días hábiles desde que llega (ver regla común "Plazos"). |
 ```
 
+- **La actividad en el flujo**: `![Nombre](diagramas/actividades/<nombre>.png)`, la primera línea de la ficha. La recorta
+  del diagrama `diagrama.py actividades <flujo>.drawio -o analisis/diagramas/actividades --nombre "<Actividad>"…` de
+  `appian-diagramas-bpmn`: un `--nombre` por actividad, con su texto exacto en el diagrama (sin nombres recorta todas
+  las formas con texto, también las notas; `--pagina` elige la página). Cuando cambia el diagrama, se vuelve a lanzar.
+  En el Word sale pequeña y a la derecha, sobre la ficha; sin la imagen, la ficha sale sin ella y el script lo avisa.
+
 | Fila | Qué se escribe |
 |---|---|
-| Descripción | Qué se hace y para qué, desde dónde se llega y qué se decide, en dos o cuatro frases. Si una acción vuelve a este paso desde otros, se dice aquí. |
+| Descripción | En viñetas, una idea por línea: qué se hace y para qué, desde dónde se llega, qué se decide y adónde lleva cada decisión. Si se vuelve a este paso desde otros, se dice aquí. |
 | Actores | El rol que la hace (los nombres de 2.4.1), «Aplicación» si es automática o el organismo de fuera. |
-| Entrada / Salida | **Entrada:** cada actividad de la que se llega, una por línea, con lo que llega y su identificador. **Salida:** cada actividad a la que se puede ir, una por línea, con el caso que lleva a ella. |
-| Estados de la entrada / Estados de salida | **Entrada:** el estado (y subestado) con el que llega. **Salida:** una línea por acción, `Acción "X" → Estado / Subestado`; si es automática, el evento en vez de la acción. |
-| Formas de arranque / Formas de finalización | **Arranque:** cada forma en que empieza, una por línea: la acción exacta y en qué actividad se pulsa, el evento automático (un documento que llega, una fecha que se alcanza, la respuesta de otro sistema) o la regla común que la abre, con su condición. **Finalización:** cada acción o evento que la termina, una por línea, con su nombre exacto y adónde lleva; también las de las reglas comunes que la cortan (cancelar, pausar). |
+| Entrada / Salida | `- Entrada:` las actividades de las que se llega, con su identificador, separadas por « / ». `- Salida:` las actividades a las que se puede ir, igual. |
+| Estados de la entrada / Estados de salida | `- Entrada:` el estado y el subestado con los que llega. `- Salida:` y, debajo, una subviñeta por acción: `Acción "X" → Estado / Subestado`; si es automática, el evento en vez de la acción. |
+| Formas de arranque / Formas de finalización | `- Arranque:` cada forma en que empieza: la acción exacta y la actividad en que se pulsa, el evento automático (un documento que llega, una fecha que se alcanza, la respuesta de otro sistema), separadas por « / ». `- Finalización:` cada acción o evento que la termina, con su nombre exacto. Si alguna necesita su condición, subviñetas. Lo de las reglas comunes (cancelar, pausar) no se repite aquí. |
 | Lógica de asignación | A quién le llega: un grupo, una persona, por reparto; qué pasa si nadie la coge. «N/A» si no hay tarea. |
 | Documentos | Los que se consultan, se adjuntan o se generan aquí. |
 | Reglas de negocio | Solo las de esta actividad; las comunes están en 2.1. |
@@ -214,18 +245,20 @@ Una ficha por actividad del diagrama, en el orden del flujo, con el identificado
 | Ejecución esperada | El plazo y qué pasa si se supera. «N/A» si no tiene. |
 
 Cómo se escribe cada campo:
-- **Estructurado, no en párrafo corrido.** En los campos con dos partes, cada una con su etiqueta en negrita y dos
-  puntos (`**Entrada:**`, `**Salida:**`, `**Arranque:**`, `**Finalización:**`) y debajo una línea por elemento.
+- **Estructurado, no en párrafo corrido.** Una viñeta por idea (`- `). En los campos con dos partes, una viñeta para
+  cada una («- Entrada: …», «- Salida: …») y, si una parte tiene varios casos, una subviñeta por caso, con dos espacios
+  delante (`<br>  - `).
+- **Sin negritas.** En la ficha solo van en negrita el identificador y el nombre de la actividad, que pone el script.
 - **Mayúsculas donde aplican**: los estados y subestados, los roles y los nombres de las actividades se escriben como
   en el flujo y en 2.4.1, con su mayúscula inicial («En revisión / Pendiente de revisar», «Área de autorizaciones»); la
   frase, con la normal de cualquier frase.
 - **Las acciones con su nombre exacto**, entre comillas y como dice el botón: «Acción "Pasar a resolución"». Es el
   mismo nombre en Estados de salida, en Formas de finalización, en la pantalla donde está el botón y en la matriz de
   permisos. Nunca «se aprueba» o «se valida» sin decir qué acción lo hace.
-- **Todo el detalle**: cada forma de arrancar y de terminar, también las automáticas y las de las reglas comunes; cada
-  una con su origen o su destino (la actividad y su identificador) y la condición si la tiene. Si una actividad tiene
-  tres salidas, hay tres líneas.
-- `<br>` separa líneas dentro de una celda; una línea que empieza por «- » sale con viñeta.
+- **Todo el detalle de la actividad**: cada forma de arrancar y de terminar, también las automáticas, cada una con su
+  origen o su destino (la actividad y su identificador) y la condición si la tiene. Si una actividad tiene tres
+  salidas, salen las tres. Lo que ya dice una regla común, no.
+- `<br>` separa líneas dentro de una celda.
 - Una fila sin contenido real: «N/A». Si falta el dato: «pendiente de confirmar».
 - Cada ficha sale en su propia página.
 

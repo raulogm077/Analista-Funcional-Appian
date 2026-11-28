@@ -1181,6 +1181,10 @@ def nombres_de_tramos(drawio, proceso):
     return out
 
 
+def ancho_recorte(ruta):
+    return unpack(">I", pathlib.Path(ruta).read_bytes()[16:20])[0]
+
+
 def ancho_png(ruta):
     return unpack(">I", pathlib.Path(ruta).read_bytes()[16:20])[0]
 
@@ -1585,6 +1589,14 @@ def main():
               "crear: .drawio, .png y .json")
         sidecar = json.loads((tmp / "solicitud.json").read_text(encoding="utf-8"))
         check(sidecar.get("colocacion", {}).get("modo") == "automatica", "crear: colocación automática con huella")
+        # actividades: un PNG por actividad pedida, con el nombre del texto, y aviso de la que no está
+        act = tmp / "actividades"
+        out = run("actividades", d, "-o", act, "--nombre", "Registrar solicitud", "--nombre", "Revisar documentación",
+                  "--nombre", "No existe", esperado=1)
+        hechos = sorted(p.name for p in act.glob("*.png")) if act.is_dir() else []
+        check(hechos == ["registrar-solicitud.png", "revisar-documentacion.png"] and "«No existe»" in out
+              and all(100 < ancho_recorte(act / n) < 1200 for n in hechos),
+              "actividades: un PNG por actividad pedida, recortada del flujo, y aviso de la que no está")
         leido = json.loads(run("leer", d).split("\naviso")[0])
         base = json.loads(EJEMPLO.read_text(encoding="utf-8"))
         sys.path.insert(0, str(SCRIPTS)); import drawio_modelo as dm

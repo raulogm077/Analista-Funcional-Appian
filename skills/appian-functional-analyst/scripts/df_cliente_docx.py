@@ -239,19 +239,52 @@ def poner_texto(p, texto: str, rpr=None, conservar=False, negrita=False):
     return p
 
 
+VINETA = re.compile(r"^(\s*)- (.*)$")
+
+
+def sangria(p, nivel: int | None):
+    """Sangría de un párrafo de celda: sin viñeta (None), viñeta de primer nivel (0) o de segundo (1), con la sangría
+    francesa para que el texto que salta de línea quede alineado con el de la viñeta."""
+    ppr = p.find(qn("w:pPr"))
+    if ppr is None:
+        ppr = p.makeelement(qn("w:pPr"), {})
+        p.insert(0, ppr)
+    for viejo in ppr.findall(qn("w:ind")):
+        ppr.remove(viejo)
+    if nivel is not None:
+        ppr.append(ppr.makeelement(qn("w:ind"), {qn("w:left"): str(284 * (nivel + 1)), qn("w:hanging"): "284"}))
+
+
 def poner_celda(tc, texto: str, conservar=False, negrita=False):
-    """Rellena una celda. «<br>» separa párrafos; un trozo que empieza por «- » sale con viñeta «•»."""
+    """Rellena una celda. «<br>» separa párrafos; un trozo que empieza por «- » sale con viñeta «•» y, con dos espacios
+    o más delante («  - »), como viñeta de segundo nivel «–», más adentro."""
     ps = tc.findall(qn("w:p"))
     base = ps[0]
     rpr = rpr_base(base, conservar)
     for p in ps[1:]:
         tc.remove(p)
-    trozos = [t.strip() for t in re.split(r"<br\s*/?>", texto or "")] or [""]
+    trozos = [t.rstrip() for t in re.split(r"<br\s*/?>", texto or "")] or [""]
     for k, trozo in enumerate(trozos):
         p = base if k == 0 else copy.deepcopy(base)
-        if trozo.startswith("- "):
-            trozo = "• " + trozo[2:]
+        m = VINETA.match(trozo)
+        nivel = None
+        if m:
+            nivel = 1 if len(m.group(1).replace("\t", "  ")) >= 2 else 0
+            trozo = m.group(2).strip()
+        else:
+            trozo = trozo.strip()
         poner_texto(p, trozo, rpr, negrita=negrita)
+        sangria(p, nivel)
+        if nivel is not None:   # la viñeta y un tabulador, que salta a la sangría: el texto queda alineado
+            r = p.makeelement(qn("w:r"), {})
+            if rpr is not None:
+                r.append(copy.deepcopy(rpr))
+            t = r.makeelement(qn("w:t"), {})
+            t.text = "•" if nivel == 0 else "–"
+            r.append(t)
+            r.append(r.makeelement(qn("w:tab"), {}))
+            ppr = p.find(qn("w:pPr"))
+            (ppr.addnext if ppr is not None else (lambda x: p.insert(0, x)))(r)
         if k:
             tc.append(p)
 
@@ -388,6 +421,26 @@ class Plantilla:
         self.add(tbl)
         if pie:
             self.par("pie", pie, conservar=True)
+
+    def imagen_actividad(self, ruta: Path, alto_max_cm=2.6, ancho_max_cm=8.0):
+        """La actividad recortada del flujo, pequeña y a la derecha, sin marco ni pie, sobre su ficha."""
+        if not ruta.is_file():
+            avisos.append(f"no está la imagen {ruta}: la ficha sale sin la actividad del flujo")
+            return
+        p = self.par("txt")
+        for hijo in list(p):
+            if hijo.tag != qn("w:pPr"):
+                p.remove(hijo)
+        ppr = p.find(qn("w:pPr"))
+        if ppr is None:
+            ppr = p.makeelement(qn("w:pPr"), {})
+            p.insert(0, ppr)
+        for viejo in ppr.findall(qn("w:jc")) + ppr.findall(qn("w:numPr")):
+            ppr.remove(viejo)
+        ppr.append(ppr.makeelement(qn("w:jc"), {qn("w:val"): "right"}))
+        pic = Paragraph(p, self.d._body).add_run().add_picture(str(ruta))
+        f = min(1.0, Emu(int(alto_max_cm * 360000)) / pic.height, Emu(int(ancho_max_cm * 360000)) / pic.width)
+        pic.width, pic.height = int(pic.width * f), int(pic.height * f)
 
     def bloques(self, bs, base: Path, numerar=False, marco="captura", alto=12.0):
         for b in bs:
@@ -600,8 +653,8 @@ def generar(proyecto: Path, salida: Path | None, plantilla_arg: Path | None) -> 
                 titulo = (m.group(1) if m else r[1]).strip()
                 trozos = []
                 for b in bloques(todo(r)):
-                    if b[0] == "lista":
-                        trozos += [t for _, t in b[2]]
+                    if b[0] == "lista":   # con su viñeta y su nivel: la regla sale estructurada, no en texto corrido
+                        trozos += [("  " * min(nivel, 1)) + "- " + t for nivel, t in b[2]]
                     elif b[0] in ("p", "nota"):
                         trozos.append(b[1])
                     else:
@@ -633,6 +686,11 @@ def generar(proyecto: Path, salida: Path | None, plantilla_arg: Path | None) -> 
                     otros.append(b)
             if k:
                 T.par("salto")
+            # la imagen de la actividad en el flujo (la primera de la ficha), encima de la tabla y a la derecha
+            img = next((b for b in otros if b[0] == "img"), None)
+            if img:
+                otros.remove(img)
+                T.imagen_actividad((base / img[2]).resolve())
             tbl = copy.deepcopy(T.T["actividad"])
             trs = filas_de(tbl)
             poner_celda(trs[0].findall(qn("w:tc"))[1], f"{ident} {nombre}".strip(), negrita=True)
@@ -643,7 +701,7 @@ def generar(proyecto: Path, salida: Path | None, plantilla_arg: Path | None) -> 
                 if v is None:
                     avisos.append(f"{ident or nombre}: falta «{texto_de(tcs[0]).strip()}» (escribe «N/A» si no aplica)")
                     v = "pendiente de confirmar"
-                poner_celda(tcs[1], v)
+                poner_celda(tcs[1], re.sub(r"\*\*(.+?)\*\*", r"\1", v))   # en la ficha, solo el identificador en negrita
             for resto in valores:
                 avisos.append(f"{ident or nombre}: la fila «{resto}» no es un campo de la ficha de actividad")
             T.add(tbl)

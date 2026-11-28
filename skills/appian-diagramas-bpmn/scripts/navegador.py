@@ -235,3 +235,52 @@ def pintar_pngs(trabajos):
 
 def pintar_png(xml_modelo, destino, escala=2):
     return pintar_pngs([(xml_modelo, destino, escala)])[0]
+
+
+# ---------------------------------------------------------------- recorte de cada actividad
+_JS_CELDAS = """(xml) => new Promise(ok => {
+  const out = document.getElementById('out'); out.innerHTML = '';
+  const div = document.createElement('div'); out.appendChild(div);
+  const graph = new Graph(div);
+  graph.setEnabled(false); graph.foldingEnabled = false;
+  const node = mxUtils.parseXml(xml).documentElement;
+  new mxCodec(node.ownerDocument).decode(node, graph.getModel());
+  const b = graph.getGraphBounds();
+  graph.view.setTranslate(-b.x + 12, -b.y + 12);
+  div.style.width = Math.ceil(b.width + 24) + 'px'; div.style.height = Math.ceil(b.height + 24) + 'px';
+  setTimeout(() => {
+    const r = div.getBoundingClientRect(), cs = [];
+    for (const id in graph.model.cells) {
+      const c = graph.model.cells[id];
+      if (!graph.model.isVertex(c)) continue;
+      const s = graph.view.getState(c); if (!s) continue;
+      cs.push({id, label: String(graph.convertValueToString(c) || ''), style: c.style || '',
+               x: r.left + window.scrollX + s.x, y: r.top + window.scrollY + s.y, w: s.width, h: s.height});
+    }
+    window.__solo = (id) => graph.view.states.visit((k, st) => {
+      const ver = !id || st.cell.id === id;
+      for (const x of [st.shape, st.text]) if (x && x.node) x.node.style.visibility = ver ? '' : 'hidden';
+    });
+    ok(cs);
+  }, 400);
+})"""
+
+
+def recortar_celdas(xml_modelo, elegir, margen=8, escala=2):
+    """Pinta la página con el visor de draw.io y guarda un PNG por cada forma que diga `elegir`: recibe las formas
+    pintadas ([{id, label, style, x, y, w, h}]) y devuelve [(forma, destino)]. Devuelve esa misma lista."""
+    sp = _playwright()
+    with sp() as p:
+        b, pg = _pagina(p, escala=escala)
+        try:
+            pg.add_script_tag(content=VIEWER_JS.read_text(encoding="utf-8"))
+            formas = pg.evaluate(_JS_CELDAS, xml_modelo)
+            hechos = elegir(formas)
+            for f, destino in hechos:   # sola, sin las flechas ni las formas que la tocan
+                pg.evaluate("(id) => window.__solo(id)", f["id"])
+                pg.screenshot(path=str(destino), full_page=True,
+                              clip={"x": max(0, f["x"] - margen), "y": max(0, f["y"] - margen),
+                                    "width": f["w"] + 2 * margen, "height": f["h"] + 2 * margen})
+            return hechos
+        finally:
+            cerrar(b)

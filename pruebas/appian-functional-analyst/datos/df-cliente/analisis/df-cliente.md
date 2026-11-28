@@ -60,19 +60,23 @@ cancelada.
 ##### Regla común 2 · Cancelar la solicitud
 
 - La unidad solicitante puede cancelar su solicitud en cualquier estado anterior a "Resuelta".
-- Al cancelarla, la solicitud pasa al estado "Cancelada" y se envía la notificación de cancelación (NOT-03).
+- Al cancelarla:
+  - la solicitud pasa al estado "Cancelada";
+  - se envía la notificación de cancelación (NOT-03).
 
 ### 2.2 Descripción de actividades
 
 #### ACT-03 Revisar la solicitud
 
+![Revisar la solicitud](diagramas/actividades/revisar-la-solicitud.png)
+
 | Campo | Valor |
 |---|---|
-| Descripción | En este paso, el Área de autorizaciones comprueba que la solicitud está completa y que la documentación es válida.<br>Se llega desde el registro de la solicitud y, si se devolvió, desde su subsanación.<br>Si falta algo, la devuelve a la Unidad solicitante con el motivo; si está completa, la pasa a resolución. |
+| Descripción | - En este paso, el Área de autorizaciones comprueba que la solicitud está completa y que la documentación es válida.<br>- Se llega desde el registro de la solicitud y, si se devolvió, desde su subsanación.<br>- Si falta algo, la devuelve a la Unidad solicitante con el motivo; si está completa, la pasa a resolución. |
 | Actores | Área de autorizaciones |
-| Entrada / Salida | **Entrada:**<br>- Solicitud enviada desde Registrar la solicitud (ACT-02).<br>- Solicitud subsanada desde Subsanar la solicitud (ACT-04).<br>**Salida:**<br>- Solicitud devuelta: Subsanar la solicitud (ACT-04).<br>- Solicitud completa: Resolver la solicitud (ACT-05). |
-| Estados de la entrada / Estados de salida | **Entrada:** En revisión / Pendiente de revisar.<br>**Salida** (según la acción seleccionada):<br>- Acción "Devolver" → Pendiente de subsanar / Devuelta.<br>- Acción "Pasar a resolución" → En resolución / Pendiente de resolver. |
-| Formas de arranque / Formas de finalización | **Arranque:**<br>- Acción "Enviar" de la Unidad solicitante en Registrar la solicitud (ACT-02).<br>- Acción "Reenviar" de la Unidad solicitante en Subsanar la solicitud (ACT-04), una vez corregido lo que faltaba.<br>**Finalización:**<br>- Acción "Devolver", con el motivo obligatorio: la solicitud pasa a Subsanar la solicitud (ACT-04).<br>- Acción "Pasar a resolución": la solicitud pasa a Resolver la solicitud (ACT-05).<br>- Cancelación de la solicitud por la Unidad solicitante, en cualquier momento (ver regla común "Cancelar la solicitud"). |
+| Entrada / Salida | - Entrada: Registrar la solicitud (ACT-02) / Subsanar la solicitud (ACT-04).<br>- Salida: Subsanar la solicitud (ACT-04) / Resolver la solicitud (ACT-05). |
+| Estados de la entrada / Estados de salida | - Entrada: En revisión / Pendiente de revisar.<br>- Salida:<br>  - Acción "Devolver" → Pendiente de subsanar / Devuelta.<br>  - Acción "Pasar a resolución" → En resolución / Pendiente de resolver. |
+| Formas de arranque / Formas de finalización | - **Arranque:** Acción "Enviar" en Registrar la solicitud (ACT-02) / Acción "Reenviar" en Subsanar la solicitud (ACT-04).<br>- Finalización: Acción "Devolver", con el motivo obligatorio / Acción "Pasar a resolución". |
 | Lógica de asignación | La tarea llega a la bandeja común del Área de autorizaciones y es de quien la abre primero; mientras la tiene abierta, nadie más puede tomarla. |
 | Documentos | Memoria de la actividad, plano del espacio. |
 | Reglas de negocio | - Para devolver es obligatorio escribir el motivo.<br>- Una solicitud solo puede devolverse dos veces; a la tercera, se resuelve. |

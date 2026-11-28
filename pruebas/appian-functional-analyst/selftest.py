@@ -1602,7 +1602,7 @@ def pruebas_df_cliente_word(tmp):
     ok("df_cliente_docx.py: el Word con el nombre que espera proyecto.py entregar --df-cliente", c == 0 and word.is_file(),
        out)
     # «REGLA COMÚN 2» y su título, juntos en la primera columna; el texto, en la segunda
-    esperado = ["DF-AUT-001", "1. INTRODUCCIÓN AL PROCESO", "REGLA COMÚN 2CANCELAR LA SOLICITUDLa unidad",
+    esperado = ["DF-AUT-001", "1. INTRODUCCIÓN AL PROCESO", "REGLA COMÚN 2CANCELAR LA SOLICITUD•La unidad",
                 "ACT-03 Revisar la solicitud", "2.3.1 PANTALLAS SOLICITUDES", "2.3.1.1 Bandeja de solicitudes",
                 "2.3.1.2 Nueva solicitud", "2.3.2 PANTALLAS DATOS MAESTROS", "2.3.2.1 Espacios", "Gestionar espacios",
                 "NOT-02", "2.5 MÉTRICAS Y KPIs", "2.6 PERIODO DE ESTABILIZACIÓN", "período de estabilización"]
@@ -1624,6 +1624,27 @@ def pruebas_df_cliente_word(tmp):
        len(parte) == 1 and 'w:fill="F4F6F8"' in parte[0] and '<w:jc w:val="center"/>' in parte[0]
        and "<w:b/>" not in parte[0] and len(pantalla) == 1 and 'w:fill="E9EDF0"' in pantalla[0] and "›" not in texto,
        f"parte: {parte[:1]}")
+    parrafos = re.findall(r"<w:p[ >].*?</w:p>", xml, re.S)
+    texto_p = lambda x: re.sub(r"<[^>]+>", "", x)
+    vineta = [x for x in parrafos if texto_p(x).startswith("•La unidad solicitante puede cancelar")]
+    subvineta = [x for x in parrafos if texto_p(x).startswith("–la solicitud pasa al estado")]
+    ok("df_cliente_docx.py: las reglas comunes salen en viñetas, con su sangría francesa y un tabulador tras la viñeta, "
+       "y las subviñetas más adentro",
+       len(vineta) == 1 and 'w:left="284"' in vineta[0] and 'w:hanging="284"' in vineta[0] and "<w:tab/>" in vineta[0]
+       and len(subvineta) == 1 and 'w:left="568"' in subvineta[0], f"viñeta: {vineta[:1]} subviñeta: {subvineta[:1]}")
+    filas_act = []
+    for tbl in re.findall(r"<w:tbl>.*?</w:tbl>", xml, re.S):
+        if "ACT-03 Revisar la solicitud" in texto_p(tbl):
+            filas_act = re.findall(r"<w:tr[ >].*?</w:tr>", tbl, re.S)
+    valores = ["".join(re.findall(r"<w:tc>.*?</w:tc>", tr, re.S)[1:]) for tr in filas_act]
+    ok("df_cliente_docx.py: en la ficha de actividad, solo el identificador en negrita (sin «**Arranque:**» en negrita)",
+       bool(valores) and "<w:b/>" in valores[0] and not any("<w:b/>" in v for v in valores[1:])
+       and any("Arranque: Acción" in texto_p(v) for v in valores), str(len(valores)))
+    antes = xml.split("ACT-03 Revisar la solicitud")[0]
+    antes = antes[antes.rfind("2.2 DESCRIPCIÓN DE ACTIVIDADES"):]
+    con_dibujo = [x for x in re.findall(r"<w:p[ >].*?</w:p>", antes, re.S) if "<w:drawing>" in x]
+    ok("df_cliente_docx.py: la actividad recortada del flujo, encima de su ficha y a la derecha",
+       len(con_dibujo) == 1 and '<w:jc w:val="right"/>' in con_dibujo[0], str(len(con_dibujo)))
     ok("df_cliente_docx.py: «pendiente de definición» sale resaltado, como «pendiente de confirmar», y lo avisa",
        re.search(r'<w:highlight w:val="yellow"/>(?:(?!</w:r>).)*<w:t[^>]*>Pendiente de definición', xml, re.S) is not None
        and "«pendiente de definición» 1 veces" in out, out)
