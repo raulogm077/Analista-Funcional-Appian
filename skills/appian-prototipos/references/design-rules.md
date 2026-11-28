@@ -310,7 +310,8 @@ Aquí fallan casi todos los listados. Las reglas:
   - 2–3 opciones: `a!radioButtonField` COMPACT, con la opción más habitual marcada ✔ (BP 02 §4.8). Sin opción marcada solo si el usuario debe decidir sin sugerencia (una decisión de aprobación), con `$uxIgnore`.
   - Hasta 6 opciones que necesitan explicación o icono: `a!cardChoiceField` (Tile o BarTextStacked).
   - Más de 5 opciones: `a!dropdownField`.
-  - Muchas o con búsqueda: picker.
+  - Muchas o con búsqueda, de un solo valor: `a!dropdownField` con `searchDisplay: "ON"` (un picker de un valor parece de selección múltiple). Picker solo para usuarios, grupos, documentos o registros, o varios valores de una lista abierta. Si las opciones dependen de otro campo, un desplegable por caso con `showWhen`.
+  - En los filtros de un listado, desplegables y fechas con `"$estilo": "filtroUsuario"` (etiqueta dentro, como el filtro de usuario de una lista de registros); un rango de fechas, en un solo campo con `$hasta`.
   - Un sí/no que se aplica en el momento: `a!toggleField`. Un sí/no dentro de un formulario: `a!booleanCheckboxField`.
 - **Obligatoriedad y validación**:
   - `required` con `requiredMessage` concreto.

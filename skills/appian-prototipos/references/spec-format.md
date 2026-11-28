@@ -113,6 +113,8 @@ Se usa la sintaxis de dominios de SAIL para que el código sea legible por desar
 | `$series` | gráficos con `config` y `secondaryGrouping` | Orden fijo de los valores de la agrupación secundaria (una serie por valor), para que cada serie tome su color de `colorScheme` en ese orden: `state_chart_colors(mapa, orden)` + `"$series": orden`. |
 | `$label`, `$icon` | `a!recordActionItem` | En Appian vienen de la acción del record type. |
 | `$options` | pickers y listas | Opciones de ejemplo. |
+| `$estilo` | `a!dropdownField`, `a!multipleDropdownField`, `a!dateField` | `"filtroUsuario"`: se dibuja como el filtro de usuario de una lista de registros, con la etiqueta dentro del campo y «Cualquiera» si está vacío. Para los filtros de un listado. |
+| `$hasta` | `a!dateField` con `"$estilo": "filtroUsuario"` | Variable de la fecha final: el campo es un filtro de rango («desde – hasta»); en el calendario, el primer día marca el inicio y el segundo, el fin. `value`/`saveInto` llevan la inicial. |
 | `$events` | `a!eventHistoryListField` | Eventos de ejemplo (dataset o lista). |
 | `$template` | `a!cardChoiceField` | Obsoleto: usa `cardTemplate` con `a!cardTemplateTile`, `a!cardTemplateBarTextJustified` o `a!cardTemplateBarTextStacked` (SAIL real; helper `choice_cards`). |
 | `$fileName`, `$pages`, `$content` | `a!documentViewerField` | Nombre, nº de páginas y texto de cada página (lista de textos o de párrafos) del documento de ejemplo. El visor abre en `initialPageDisplay` y resalta la primera coincidencia de `highlightedText`; si esas variables cambian (una cita), salta a la página. Sin documento (`document` vacío) muestra «Documento no disponible». |

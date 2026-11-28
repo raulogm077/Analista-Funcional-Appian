@@ -349,11 +349,6 @@ genéricos (expediente, lote, registro). Es otro pendiente que el del repertorio
 
 ### 4.1 Cómo se trabaja con el kit
 
-- **El ajuste local se pierde al reconstruir.** El proyecto cambió con un script propio cómo se dibujan los
-  desplegables, los selectores y las fechas (§4.3), sobre el HTML que deja `build.py`. Al reconstruir sin volver a
-  pasarlo, el prototipo volvió al formato antiguo y la persona lo vio en la revisión. Que el kit traiga ya ese
-  componente (§4.3), o que `build.py` pase solo el ajuste del proyecto si existe (por ejemplo,
-  `prototipo/ajustar_kit.py`).
 - **`capture.py` enlaza las capturas solo en las fichas PAN** del funcional. Las pantallas del DF del cliente van por
   nombre, y la línea de la imagen la pone el analista. Decidir si `capture.py` las enlaza también por el nombre de la
   pantalla.
@@ -408,7 +403,6 @@ genéricos (expediente, lote, registro). Es otro pendiente que el del repertorio
   - De selección múltiple, con la opción «Todos» o «Todas»: elegirla quita las demás, y elegir otra quita «Todos».
   - Pueden tener un valor por defecto (por ejemplo, solo los estados en trámite, sin los finales). El estado inicial
     lo dice el DF.
-  - Con más valores elegidos de los que caben, el campo no crece: ver §4.3.
 - **El histórico en un modal**, con las mismas columnas y el mismo formato que el listado: el identificador como
   enlace a su ficha, buscador y paginación.
 - **Colores de los estados**, los mismos en el listado y en la ficha, por grupos:
@@ -421,43 +415,14 @@ genéricos (expediente, lote, registro). Es otro pendiente que el del repertorio
 
   La ficha del estado lleva además un icono propio.
 
-### 4.3 Desplegables, selectores y fechas como los componentes de Appian
-
-El kit dibuja el desplegable múltiple como fichas que crecen con cada valor, el simple con el `<select>` del navegador
-y la fecha con su calendario nativo. En una revisión con el equipo nada de eso se parecía a los BPM del cliente, que
-usan un componente de Appian visto en un BPM real. Se pide que la skill use siempre, para todos los desplegables y
-selectores, un mismo componente; solo cambia si es de selección única o múltiple. Probado en un proyecto con un ajuste
-local del HTML construido:
-- **El campo** tiene siempre una línea. Enseña los valores elegidos separados por comas, recortados, y en la selección
-  múltiple «•••», que al pasar el ratón enseña todos. Lleva una «x» para quitarlos y la flecha. Sin botón «Listo».
-- **La lista** lleva buscador (en los filtros, con `searchDisplay: "ON"` o con más de 8 opciones) y una marca en cada
-  opción; las elegidas, resaltadas con el color de la marca.
-- **Al elegir:** en la múltiple, las opciones se marcan sin cerrar la lista ni pulsar ningún botón; en la única, elegir
-  la cierra. Se cierra al pulsar fuera.
-- **En los filtros de un listado**, como el filtro de usuario de una lista de registros: la etiqueta dentro del campo,
-  en mayúsculas, y vacío «Cualquiera». En los formularios, la etiqueta encima.
-- **La fecha:** se puede escribir, y el icono abre un calendario propio (mes, días de lunes a domingo, hoy marcado). En
-  los filtros, una sola fecha de rango («desde – hasta»): en el calendario, el primer día marca el inicio y el segundo,
-  el fin.
-- **Selección única:** un selector (picker) de un solo valor parece de selección múltiple (ficha con «×»). Para elegir
-  uno, desplegable con búsqueda; los selectores con búsqueda de un solo valor (`a!pickerFieldCustom`) pasan a
-  desplegables con buscador. Si lo que se puede elegir depende de otro campo (los lotes según el tipo de expediente),
-  un desplegable por caso con `showWhen`.
-- **La lista y el calendario flotan sobre la página.** Dentro de un modal, la lista colocada en absoluto bajo el campo
-  la recortaba el cuerpo del modal y no se veían los últimos valores. Se arregló colocándola fija sobre la página según
-  el campo, hacia arriba si abajo no cabe, y recolocándola al desplazar. La prueba: con el modal abierto, todas las
-  opciones se ven.
-- **Dónde va:** en el runtime (`choiceSingle`, `choiceMulti` y `dateInput` de `appian-kit.js`) y en `design-rules.md`.
-  Lleva su prueba en el selftest: altura constante, «•••» con todos los valores, la lista que no se cierra al marcar en
-  la múltiple y el rango de fechas. Los selectores de usuarios y grupos (`a!pickerFieldUsers`) no se tocaron.
-
 ### 4.4 Modales y formularios
 
 - **Ventanas de creación** algo más anchas (MEDIUM_PLUS), con los campos en bloques distinguibles: título más grande con
   su icono y una línea que separa un bloque de otro; si no, el título parece un campo más. Dos campos cortos que
   caben (el expediente y el lote), en la misma línea.
-- **Botón principal desactivado** hasta que están los obligatorios, en todos los formularios y modales. Se activa al
-  escribir, sin salir del campo (`refreshAfter: "KEYPRESS"`).
+- **Botón principal desactivado** hasta que están los obligatorios, en todos los formularios y modales. El kit ya
+  admite `refreshAfter: "KEYPRESS"` (se activa sin salir del campo); falta la regla en `design-rules.md` y las
+  plantillas.
 - **Un campo de sí o no que decide el flujo** («¿pasa por la comisión?»): un desplegable obligatorio y sin valor por
   defecto, porque con uno por defecto se puede pasar sin querer.
 - **Un valor que sale de otro** (el importe al elegir el código presupuestario): un campo deshabilitado que solo enseña

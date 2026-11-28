@@ -573,6 +573,16 @@
     let ctl;
     if (type === "textarea") { ctl = h("textarea", Object.assign(attrs, { rows: n.height === "TALL" ? 8 : n.height === "SHORT" ? 3 : 5, onchange: commit })); ctl.value = v == null ? "" : v; }
     else ctl = h("input", Object.assign(attrs, { onchange: commit }));
+    if (String(P(n, "refreshAfter", ctx, "")).toUpperCase() === "KEYPRESS") {
+      ctl.addEventListener("input", (e) => {
+        clearTimeout(window.__teclaT);
+        const id = attrs.id, pos = e.target.selectionStart;
+        window.__teclaT = setTimeout(() => {
+          commit(e);
+          setTimeout(() => { const el = document.getElementById(id); if (el && document.activeElement !== el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (x) {} } }, 60);
+        }, 300);
+      });
+    }
     let control = ctl;
     const limit = P(n, "characterLimit", ctx);
     if (limit || P(n, "showCharacterCount", ctx, false)) {
@@ -589,7 +599,53 @@
   R["a!floatingPointField"] = (n, ctx) => textLike("number", n, ctx, { step: "any" });
   R["a!decimalField"] = (n, ctx) => textLike("number", n, ctx, { step: "any" });  // 26.10; decimalType no cambia cómo se ve
   R["a!paragraphField"] = (n, ctx) => textLike("textarea", n, ctx);
+  // Fechas: se escribe o se elige en un calendario propio (lunes a domingo, hoy marcado). Con "$estilo": "filtroUsuario" y
+  // "$hasta", un filtro de rango de fechas. La fecha y hora sigue con el selector del navegador.
   function dateInput(n, ctx, withTime) {
+    if (withTime) return dateInputNativo(n, ctx, withTime);
+    __selInit();
+    const v = getVal(n, ctx);
+    if (P(n, "readOnly", ctx)) return field(n, ctx, readOnlyVal(FILTERS.date(v)));
+    const A = window.__mselAbierto, k = ctx.key;
+    const dis = !!P(n, "disabled", ctx, false);
+    const show = (iso) => { if (!iso) return ""; const [y, m, d] = String(iso).slice(0, 10).split("-"); return d + "/" + m + "/" + y; };
+    const parse = (txt) => { const m = String(txt).trim().match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/); if (!m) return String(txt).trim() ? txt : null; return m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0"); };
+    const wrap = h("div", { class: "msel-wrap", style: { position: "relative" } });
+    if (n.$estilo === "filtroUsuario" && n.$hasta) {
+      const hastaNodo = { saveInto: n.$hasta };
+      const hasta = P({ x: n.$hasta }, "x", ctx);
+      const texto = v && hasta ? show(v) + " – " + show(hasta) : v ? (ES ? "Desde " : "From ") + show(v) : hasta ? (ES ? "Hasta " : "To ") + show(hasta) : "";
+      const box = __caja(n, ctx, dis, () => { A[k] = !A[k]; schedule(); });
+      box.appendChild(__etiquetaDentro(n, ctx));
+      box.appendChild(texto ? h("span", { class: "msel-valores", style: { flex: "1 1 auto", fontWeight: "700", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, texto)
+                            : h("span", { class: "msel-valores", style: { flex: "1 1 auto", color: "var(--text-2)", fontStyle: "italic", whiteSpace: "nowrap" } }, P(n, "placeholder", ctx) || (ES ? "Cualquiera" : "Any")));
+      if (texto) box.appendChild(__quitar(n, ctx, () => { __guardar(n, null, ctx); saveInto(hastaNodo, null, ctx); }));
+      box.appendChild(h("span", { style: { flex: "none", color: "var(--text)" } }, icon("calendar")));
+      wrap.appendChild(box);
+      if (A[k]) {
+        const pop = h("div", { class: "pop", style: { top: "100%", left: "0", padding: "0" } },
+          h("div", { style: { padding: "8px 10px 0", fontSize: "12px", color: "var(--text-2)" } }, !v || hasta ? (ES ? "Elija el primer día del rango" : "Pick the first day") : (ES ? "Elija el último día del rango" : "Pick the last day")),
+          __calendario(k, { ini: v, fin: hasta }, (iso) => {
+            if (!v || hasta) { __guardar(n, iso, ctx); saveInto(hastaNodo, null, ctx); A[k] = true; }
+            else if (iso < v) { __guardar(n, iso, ctx); A[k] = true; }
+            else { saveInto(hastaNodo, iso, ctx); A[k] = false; }
+            schedule();
+          }));
+        wrap.appendChild(__flotar(wrap, pop));
+      }
+      return field(n, ctx, wrap, { getValue: () => getVal(n, ctx) });
+    }
+    const txt = h("input", { class: "inp", id: "f-" + ctx.key, value: show(v), placeholder: ES ? "dd/mm/aaaa" : "dd/mm/yyyy", disabled: dis, "aria-label": P(n, "label", ctx),
+      style: { paddingRight: "34px" }, onchange: (e) => { __guardar(n, parse(e.target.value), ctx); schedule(); } });
+    const btn = h("button", { type: "button", "aria-label": ES ? "Abrir calendario" : "Open calendar", disabled: dis,
+      style: { position: "absolute", right: "4px", top: "50%", transform: "translateY(-50%)", border: "0", background: "none", cursor: dis ? "not-allowed" : "pointer", padding: "4px", color: "var(--text)" },
+      onclick: () => { A[k] = !A[k]; schedule(); } }, icon("calendar"));
+    wrap.appendChild(h("div", { style: { position: "relative" } }, txt, btn));
+    if (A[k] && !dis) wrap.appendChild(__flotar(wrap, h("div", { class: "pop", style: { top: "100%", left: "0", padding: "0" } },
+      __calendario(k, { ini: v }, (iso) => { __guardar(n, iso, ctx); A[k] = false; schedule(); }))));
+    return field(n, ctx, wrap, { getValue: () => getVal(n, ctx) });
+  }
+  function dateInputNativo(n, ctx, withTime) {
     const v = getVal(n, ctx);
     if (P(n, "readOnly", ctx)) return field(n, ctx, readOnlyVal(withTime ? FILTERS.datetime(v) : FILTERS.date(v)));
     const es = LANG === "es";
@@ -612,29 +668,137 @@
     if (/ByIndex$/.test(n.type)) values = labels.map((x, i) => i + 1);
     return labels.map((l, i) => ({ label: l, value: values[i] }));
   }
-  function choiceSingle(n, ctx) {
-    const opts = choices(n, ctx);
-    const v = getVal(n, ctx);
-    if (P(n, "readOnly", ctx)) return field(n, ctx, readOnlyVal((opts.find((o) => String(o.value) === String(v)) || {}).label));
-    const empty = isEmpty(v) || !opts.some((o) => String(o.value) === String(v));
-    const sel = h("select", { class: "inp" + (empty ? " ph" : ""), id: "f-" + ctx.key, disabled: P(n, "disabled", ctx, false), "aria-label": P(n, "label", ctx), onchange: (e) => { const o = opts[e.target.selectedIndex - 1]; saveInto(n, o ? o.value : null, ctx); schedule(); } },
-      h("option", { value: "" }, P(n, "placeholder", ctx) || (n.placeholder === undefined ? T.select : "")),
-      opts.map((o) => h("option", { value: String(o.value), selected: String(o.value) === String(v) }, o.label)));
-    return field(n, ctx, h("div", { class: "inp-wrap" }, sel, icon("angle-down", "ic-r")), { getValue: () => getVal(n, ctx) });
+  // Desplegables de selección única y múltiple: un mismo componente, como el de Appian (campo de una línea con los
+  // valores elegidos, «•••» con todos al pasar el ratón, «x» para quitarlos; lista flotante con buscador y marcas).
+  // "$estilo": "filtroUsuario" lo dibuja como el filtro de usuario de una lista de registros (etiqueta dentro).
+  const ES = LANG === "es";
+  function __selInit() {
+    window.__mselAbierto = window.__mselAbierto || {}; window.__mselBusca = window.__mselBusca || {}; window.__calMes = window.__calMes || {};
+    if (!window.__mselFuera) {
+      window.__mselFuera = true;
+      document.addEventListener("mousedown", (e) => {
+        if (e.target.closest && e.target.closest(".msel-wrap")) return;
+        const A = window.__mselAbierto;
+        if (Object.keys(A).some((x) => A[x])) { for (const x in A) A[x] = false; schedule(); }
+      });
+    }
   }
-  R["a!dropdownField"] = choiceSingle; R["a!dropdownFieldByIndex"] = choiceSingle;
-  function choiceMulti(n, ctx) {
+  function __guardar(n, val, ctx) { saveInto(n, val, ctx); const r = refOf(n, "value", ctx); if (r && !n.saveInto) writeRef(r, val); }
+  function __caja(n, ctx, dis, abrir) {
+    return h("div", { class: "inp", id: "f-" + ctx.key, role: "combobox", tabindex: dis ? "-1" : "0", "aria-expanded": String(!!window.__mselAbierto[ctx.key]), "aria-label": P(n, "label", ctx), "aria-disabled": String(dis),
+      style: { display: "flex", alignItems: "center", gap: "6px", cursor: dis ? "not-allowed" : "pointer", minHeight: "34px", overflow: "hidden", flexWrap: "nowrap",
+               background: dis ? "var(--gray-bg)" : null, color: dis ? "var(--text-2)" : null },
+      onclick: () => { if (dis) return; abrir(); } });
+  }
+  function __etiquetaDentro(n, ctx) {
+    return h("span", { class: "msel-etq", style: { fontSize: "11px", textTransform: "uppercase", letterSpacing: ".02em", color: "var(--text-2)", whiteSpace: "nowrap", paddingRight: "8px", borderRight: "1px solid var(--border)", flex: "none" } }, P(n, "label", ctx));
+  }
+  function __quitar(n, ctx, alQuitar) {
+    return h("span", { class: "msel-quitar", title: ES ? "Quitar" : "Remove", "aria-label": (ES ? "Quitar " : "Remove ") + (P(n, "label", ctx) || ""), style: { color: "var(--accent)", flex: "none", cursor: "pointer" },
+      onclick: (e) => { e.stopPropagation(); alQuitar(); schedule(); } }, icon("times-circle"));
+  }
+  function __calendario(k, marca, elegir) {
+    const M = window.__calMes;
+    const hoy = (SPEC.app && SPEC.app.today) || new Date().toISOString().slice(0, 10);
+    const base = M[k] || (marca.ini || hoy).slice(0, 7);
+    const y = Number(base.slice(0, 4)), m = Number(base.slice(5, 7));
+    const pad = (x) => String(x).padStart(2, "0");
+    const mover = (d) => (e) => { e.stopPropagation(); const f = new Date(y, m - 1 + d, 1); M[k] = f.getFullYear() + "-" + pad(f.getMonth() + 1); schedule(); };
+    const meses = ES ? ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"] : ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const nav = (d, lab) => h("button", { type: "button", "aria-label": lab, onclick: mover(d), style: { border: "0", background: "none", cursor: "pointer", padding: "4px 8px", color: "var(--text)", transform: d < 0 ? "rotate(180deg)" : null } }, icon("chevron-right"));
+    const cal = h("div", { class: "cal", style: { padding: "6px 8px 8px", minWidth: "250px" } },
+      h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "4px" } },
+        nav(-1, ES ? "Mes anterior" : "Previous month"), h("strong", { style: { textTransform: "capitalize", whiteSpace: "nowrap" } }, meses[m - 1] + " " + y), nav(1, ES ? "Mes siguiente" : "Next month")));
+    const g = h("div", { style: { display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: "2px", textAlign: "center" } });
+    (ES ? ["L", "M", "X", "J", "V", "S", "D"] : ["M", "T", "W", "T", "F", "S", "S"]).forEach((d) => g.appendChild(h("span", { style: { fontSize: "11px", color: "var(--text-2)", padding: "2px 0" } }, d)));
+    const salto = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+    for (let i = 0; i < salto; i++) g.appendChild(h("span"));
+    const dias = new Date(y, m, 0).getDate();
+    for (let d = 1; d <= dias; d++) {
+      const iso = y + "-" + pad(m) + "-" + pad(d);
+      const extremo = iso === marca.ini || iso === marca.fin;
+      const dentro = marca.ini && marca.fin && iso > marca.ini && iso < marca.fin;
+      g.appendChild(h("button", { type: "button", "aria-label": iso, "aria-pressed": String(extremo), onclick: (e) => { e.stopPropagation(); elegir(iso); },
+        style: { border: iso === hoy ? "1px solid var(--accent)" : "1px solid transparent", borderRadius: "3px", padding: "5px 0", cursor: "pointer",
+                 background: extremo ? "var(--hdr-hl)" : dentro ? "var(--hover)" : "transparent", fontWeight: extremo ? "700" : "400", color: "#1a1a1a" } }, String(d)));
+    }
+    cal.appendChild(g);
+    return cal;
+  }
+  function __flotar(wrap, pop) {
+    // La lista va fija sobre la página, no dentro del modal (que la recortaba); si abajo no cabe, se abre hacia arriba.
+    const colocar = () => {
+      if (!pop.isConnected) return false;
+      const r = wrap.getBoundingClientRect(), alto = Math.min(pop.scrollHeight || 260, 260);
+      const abajo = window.innerHeight - r.bottom - 8, arriba = r.top - 8;
+      Object.assign(pop.style, { position: "fixed", left: r.left + "px", minWidth: r.width + "px", right: "auto", zIndex: "2000" });
+      if (abajo < alto && arriba > abajo) Object.assign(pop.style, { top: "auto", bottom: (window.innerHeight - r.top + 2) + "px", maxHeight: Math.min(260, arriba) + "px" });
+      else Object.assign(pop.style, { bottom: "auto", top: (r.bottom + 2) + "px", maxHeight: Math.max(120, Math.min(260, abajo)) + "px" });
+      return true;
+    };
+    requestAnimationFrame(colocar);
+    const mover = () => { if (!colocar()) { window.removeEventListener("scroll", mover, true); window.removeEventListener("resize", mover); } };
+    window.addEventListener("scroll", mover, true); window.addEventListener("resize", mover);
+    return pop;
+  }
+  function selector(n, ctx, multi) {
+    __selInit();
     const opts = choices(n, ctx);
-    const v = arr(getVal(n, ctx));
+    const raw = getVal(n, ctx);
+    const v = multi ? arr(raw) : (isEmpty(raw) ? [] : [raw]);
     const has = (x) => v.map(String).includes(String(x));
-    if (P(n, "readOnly", ctx)) return field(n, ctx, readOnlyVal(opts.filter((o) => has(o.value)).map((o) => o.label)));
-    const box = h("div", { class: "inp multi" });
-    opts.filter((o) => has(o.value)).forEach((o) => box.appendChild(h("span", { class: "token" }, o.label, h("button", { class: "x", type: "button", "aria-label": "Quitar", onclick: () => { saveInto(n, v.filter((x) => String(x) !== String(o.value)), ctx); schedule(); } }, "×"))));
-    const sel = h("select", { class: "inp", style: { border: 0, minHeight: "26px", flex: 1, padding: "0 4px" }, "aria-label": P(n, "label", ctx), onchange: (e) => { const o = opts.find((x) => String(x.value) === e.target.value); if (o) saveInto(n, v.concat([o.value]), ctx); schedule(); } },
-      h("option", { value: "" }, v.length ? "" : P(n, "placeholder", ctx) || T.select), opts.filter((o) => !has(o.value)).map((o) => h("option", { value: String(o.value) }, o.label)));
-    box.appendChild(sel);
-    return field(n, ctx, box, { getValue: () => getVal(n, ctx) });
+    const elegidas = opts.filter((o) => has(o.value));
+    if (P(n, "readOnly", ctx)) return field(n, ctx, readOnlyVal(elegidas.map((o) => o.label).join(", ")));
+    const A = window.__mselAbierto, B = window.__mselBusca, k = ctx.key;
+    const filtro = n.$estilo === "filtroUsuario";
+    const dis = !!P(n, "disabled", ctx, false);
+    const req = !!P(n, "required", ctx, false);
+    const todas = elegidas.map((o) => o.label).join(", ");
+    const wrap = h("div", { class: "msel-wrap", style: { position: "relative" } });
+    const box = __caja(n, ctx, dis, () => { A[k] = !A[k]; schedule(); });
+    if (filtro) box.appendChild(__etiquetaDentro(n, ctx));
+    box.appendChild(elegidas.length
+      ? h("span", { class: "msel-valores", title: todas, style: { flex: "1 1 auto", minWidth: "0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: filtro ? "700" : "400" } }, todas)
+      : h("span", { class: "msel-valores", style: { flex: "1 1 auto", color: "var(--text-2)", fontStyle: filtro ? "italic" : "normal", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } },
+          P(n, "placeholder", ctx) || (filtro ? (ES ? "Cualquiera" : "Any") : T.select)));
+    if (multi && elegidas.length > 1) box.appendChild(h("span", { class: "msel-todos", title: todas, "aria-label": todas, style: { color: "var(--accent)", flex: "none", fontWeight: "900", letterSpacing: "1px", lineHeight: "1", cursor: "default" } }, "•••"));
+    if (elegidas.length && !dis && (multi || filtro || !req)) box.appendChild(__quitar(n, ctx, () => __guardar(n, multi ? [] : null, ctx)));
+    box.appendChild(h("span", { style: { flex: "none", color: dis ? "var(--text-2)" : "var(--text)", marginLeft: elegidas.length ? "0" : "auto" } }, icon("caret-down")));
+    wrap.appendChild(box);
+    if (A[k] && !dis) {
+      const pop = h("div", { class: "pop", role: "listbox", "aria-multiselectable": String(multi), style: { top: "100%", left: "0", right: "0", padding: "0" } });
+      const conBusca = filtro || String(P(n, "searchDisplay", ctx, "AUTO")).toUpperCase() === "ON" || opts.length > 8;
+      const filas = [];
+      if (conBusca) {
+        const q = h("input", { type: "search", placeholder: T.search, value: B[k] || "", "aria-label": (ES ? "Buscar en " : "Search ") + (P(n, "label", ctx) || ""),
+          style: { width: "calc(100% - 12px)", margin: "6px", padding: "6px 8px", border: "1px solid var(--accent)", borderRadius: "2px", boxSizing: "border-box", fontStyle: "italic" } });
+        q.addEventListener("input", () => { B[k] = q.value; const t = q.value.toLowerCase(); filas.forEach(([fila, lab]) => (fila.style.display = lab.toLowerCase().includes(t) ? "" : "none")); });
+        pop.appendChild(q);
+        setTimeout(() => q.focus(), 0);
+      }
+      opts.forEach((o) => {
+        const on = has(o.value);
+        const elegir = () => {
+          if (multi) { __guardar(n, on ? v.filter((x) => String(x) !== String(o.value)) : v.concat([o.value]), ctx); A[k] = true; }
+          else { __guardar(n, o.value, ctx); A[k] = false; B[k] = ""; }
+          schedule();
+        };
+        const fila = h("div", { role: "option", "aria-selected": String(on), tabindex: "-1", onclick: elegir,
+          style: { display: "flex", alignItems: "center", gap: "8px", padding: "7px 10px", cursor: "pointer", borderBottom: "1px solid #fff",
+                   background: on ? "var(--hdr-hl)" : "transparent", color: on ? "#1a1a1a" : "var(--text)" } },
+          h("span", { style: { color: on ? "#1a1a1a" : "#c4c8cc", flex: "none" } }, icon("check")), h("span", null, o.label));
+        const t = (B[k] || "").toLowerCase();
+        if (t && !String(o.label).toLowerCase().includes(t)) fila.style.display = "none";
+        filas.push([fila, String(o.label)]);
+        pop.appendChild(fila);
+      });
+      wrap.appendChild(__flotar(wrap, pop));
+    }
+    return field(n, ctx, wrap, { getValue: () => getVal(n, ctx) });
   }
+  function choiceSingle(n, ctx) { return selector(n, ctx, false); }
+  function choiceMulti(n, ctx) { return selector(n, ctx, true); }
+  R["a!dropdownField"] = choiceSingle; R["a!dropdownFieldByIndex"] = choiceSingle;
   R["a!multipleDropdownField"] = choiceMulti; R["a!multipleDropdownFieldByIndex"] = choiceMulti;
   function checkGroup(n, ctx, multi) {
     const opts = choices(n, ctx);
