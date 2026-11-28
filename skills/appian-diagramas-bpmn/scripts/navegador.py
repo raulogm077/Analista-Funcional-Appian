@@ -237,6 +237,35 @@ def pintar_png(xml_modelo, destino, escala=2):
     return pintar_pngs([(xml_modelo, destino, escala)])[0]
 
 
+_JS_SVG = """() => {
+  const div = document.querySelector('#out > div'), svg = div.querySelector('svg').cloneNode(true);
+  const w = div.style.width, h = div.style.height;
+  svg.setAttribute('width', w); svg.setAttribute('height', h);
+  svg.setAttribute('viewBox', '0 0 ' + parseFloat(w) + ' ' + parseFloat(h));
+  svg.removeAttribute('style');
+  const fondo = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  fondo.setAttribute('width', '100%'); fondo.setAttribute('height', '100%'); fondo.setAttribute('fill', '#ffffff');
+  svg.insertBefore(fondo, svg.firstChild);
+  return new XMLSerializer().serializeToString(svg);
+}"""
+
+
+def pintar_svg(xml_modelo, destino):
+    """El diagrama en SVG, para abrirlo aparte (en el navegador) y ampliarlo sin perder nitidez."""
+    sp = _playwright()
+    with sp() as p:
+        b, pg = _pagina(p, escala=1)
+        try:
+            pg.add_script_tag(content=VIEWER_JS.read_text(encoding="utf-8"))
+            res = pg.evaluate(_JS_PINTAR, xml_modelo)
+            cabecera = '<?xml version="1.0" encoding="UTF-8"?>' + chr(10)
+            with open(destino, "w", encoding="utf-8", newline="\n") as f:
+                f.write(cabecera + pg.evaluate(_JS_SVG))
+            return res
+        finally:
+            cerrar(b)
+
+
 # ---------------------------------------------------------------- recorte de cada actividad
 _JS_CELDAS = """(xml) => new Promise(ok => {
   const out = document.getElementById('out'); out.innerHTML = '';
@@ -257,8 +286,8 @@ _JS_CELDAS = """(xml) => new Promise(ok => {
       cs.push({id, label: String(graph.convertValueToString(c) || ''), style: c.style || '',
                x: r.left + window.scrollX + s.x, y: r.top + window.scrollY + s.y, w: s.width, h: s.height});
     }
-    window.__solo = (id) => graph.view.states.visit((k, st) => {
-      const ver = !id || st.cell.id === id;
+    window.__solo = (ids) => graph.view.states.visit((k, st) => {
+      const ver = !ids || ids.includes(st.cell.id);
       for (const x of [st.shape, st.text]) if (x && x.node) x.node.style.visibility = ver ? '' : 'hidden';
     });
     ok(cs);
@@ -266,9 +295,26 @@ _JS_CELDAS = """(xml) => new Promise(ok => {
 })"""
 
 
+def pegadas(f, formas, tolerancia=4):
+    """Las formas que se montan sobre `f` sin contenerla (las etiquetas y chips de una actividad: su rol, su paso, un
+    icono); los carriles y los contenedores, que la contienen entera, no."""
+    out = []
+    for o in formas:
+        if o["id"] == f["id"]:
+            continue
+        cruza = (o["x"] < f["x"] + f["w"] + tolerancia and o["x"] + o["w"] > f["x"] - tolerancia
+                 and o["y"] < f["y"] + f["h"] + tolerancia and o["y"] + o["h"] > f["y"] - tolerancia)
+        contiene = (o["x"] <= f["x"] and o["y"] <= f["y"] and o["x"] + o["w"] >= f["x"] + f["w"]
+                    and o["y"] + o["h"] >= f["y"] + f["h"])
+        if cruza and not contiene and o["w"] * o["h"] < 2 * f["w"] * f["h"]:
+            out.append(o)
+    return out
+
+
 def recortar_celdas(xml_modelo, elegir, margen=8, escala=2):
     """Pinta la página con el visor de draw.io y guarda un PNG por cada forma que diga `elegir`: recibe las formas
-    pintadas ([{id, label, style, x, y, w, h}]) y devuelve [(forma, destino)]. Devuelve esa misma lista."""
+    pintadas ([{id, label, style, x, y, w, h}]) y devuelve [(forma, destino)]. Cada recorte lleva la forma y las que se
+    montan sobre ella (`pegadas`), sin las flechas ni el resto. Devuelve esa misma lista."""
     sp = _playwright()
     with sp() as p:
         b, pg = _pagina(p, escala=escala)
@@ -276,11 +322,14 @@ def recortar_celdas(xml_modelo, elegir, margen=8, escala=2):
             pg.add_script_tag(content=VIEWER_JS.read_text(encoding="utf-8"))
             formas = pg.evaluate(_JS_CELDAS, xml_modelo)
             hechos = elegir(formas)
-            for f, destino in hechos:   # sola, sin las flechas ni las formas que la tocan
-                pg.evaluate("(id) => window.__solo(id)", f["id"])
+            for f, destino in hechos:   # con sus chips, sin las flechas ni las demás formas
+                grupo = [f] + pegadas(f, formas)
+                x0, y0 = min(o["x"] for o in grupo), min(o["y"] for o in grupo)
+                x1, y1 = max(o["x"] + o["w"] for o in grupo), max(o["y"] + o["h"] for o in grupo)
+                pg.evaluate("(ids) => window.__solo(ids)", [o["id"] for o in grupo])
                 pg.screenshot(path=str(destino), full_page=True,
-                              clip={"x": max(0, f["x"] - margen), "y": max(0, f["y"] - margen),
-                                    "width": f["w"] + 2 * margen, "height": f["h"] + 2 * margen})
+                              clip={"x": max(0, x0 - margen), "y": max(0, y0 - margen),
+                                    "width": x1 - x0 + 2 * margen, "height": y1 - y0 + 2 * margen})
             return hechos
         finally:
             cerrar(b)

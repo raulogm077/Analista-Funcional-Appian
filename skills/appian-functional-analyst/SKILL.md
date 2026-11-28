@@ -220,7 +220,8 @@ Un documento propio, escrito desde las fuentes: no se deriva del funcional, que 
    ```bash
    python3 <skill>/scripts/df_cliente_docx.py <p>   # entregables/DF-cliente-<proceso>-v<versión>.docx
    ```
-   Usa la plantilla del cliente si está en `<p>/plantillas/df-cliente.docx` y, si no, la neutra. Quien lo envía lo abre
+   Usa la plantilla del cliente si está en `<p>/plantillas/df-cliente.docx` y, si no, la neutra; la del cliente y la
+   maqueta de sus correos se fijan al empezar (`--crear-plantilla`, `df-cliente-construir.md` §1). Quien lo envía lo abre
    en Word antes; al enviarlo, `proyecto.py entregar <p> --df-cliente`.
 
 Si el proyecto lleva también el funcional, cada documento se actualiza por su camino: sin `--df-cliente`, las órdenes

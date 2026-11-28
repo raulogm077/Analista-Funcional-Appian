@@ -6,6 +6,9 @@ references/df-cliente-plantilla.md.
 
 Uso:
   python3 df_cliente_docx.py <proyecto> [-o salida.docx] [--plantilla fichero.docx] [--pdf]
+  python3 df_cliente_docx.py <proyecto> --crear-plantilla
+      crea <proyecto>/plantillas/df-cliente.docx, la del cliente, copiando la neutra (con el color de
+      prototipo/brand-<id>.json, si lo hay), para darle en Word el estilo del cliente al empezar el proyecto
 
 Plantilla, la primera que exista:
   1. --plantilla <fichero.docx>
@@ -14,6 +17,9 @@ Plantilla, la primera que exista:
      (site.backgroundColor) sustituye al azul de la neutra.
 Una plantilla del cliente tiene que ser una copia de la neutra a la que solo se le cambian logos, colores, tipos de letra
 y pie: el script reconoce sus piezas por el texto de ejemplo («[CÓDIGO DEL DOCUMENTO]», «IDENTIFICADOR_NOMBRE TAREA»…).
+Las filas de ejemplo de sus tablas dan su aspecto: en la matriz de permisos, la de pantalla («Pantalla 1: …»), la de
+parte («› [Parte…]») y la de acción; el script copia cada una con su color, su alineación y su letra y solo cambia el
+texto.
 
 El DF del cliente solo lleva lo que lee el cliente: sus fuentes (df-cliente-fuentes.md) y sus preguntas
 (df-cliente-pendientes.md) están aparte y no salen. Si quedara un comentario <!-- … --> o algo tachado (~~…~~), tampoco
@@ -42,6 +48,7 @@ from pathlib import Path
 
 SKILL = Path(__file__).resolve().parent.parent
 NEUTRA = SKILL / "assets" / "plantillas" / "df-cliente.docx"
+CORREO_NEUTRO = SKILL / "assets" / "plantillas" / "correo.html"
 COLORES_NEUTRA = ("1F3864", "2F5597")
 
 try:
@@ -133,8 +140,15 @@ def bloques(lineas: list[str]) -> list[tuple]:
             res.append(("lista", ordenada, items))
             continue
         if l.startswith(">") or l.startswith("\\*") or re.match(r"^\*[^*]", l) and not l.rstrip().endswith("*"):
-            res.append(("nota", l.lstrip(">").strip().replace("\\*", "*")))
+            # una aclaración que sigue en las líneas de debajo es la misma aclaración, no un párrafo aparte
+            texto = [l.lstrip(">").strip()]
             i += 1
+            while i < len(lineas) and lineas[i].strip() and not (
+                    lineas[i].lstrip().startswith(("|", "#", ">", "\\*", "*")) or LISTA.match(lineas[i])
+                    or IMAGEN.match(lineas[i].strip())):
+                texto.append(lineas[i].strip())
+                i += 1
+            res.append(("nota", " ".join(texto).replace("\\*", "*")))
             continue
         texto = [l.strip()]
         i += 1
@@ -204,7 +218,7 @@ def rpr_base(el, conservar=False):
     return rpr
 
 
-INLINE = re.compile(r"(\*\*.+?\*\*|(?<![\w*])\*[^*\s][^*]*?\*(?![\w*])|pendiente de (?:confirmar|definición)[^.;)]*)", re.I)
+INLINE = re.compile(r"(\*\*(?!\*).+?(?<!\*)\*\*|(?<![\w*])\*[^*\s][^*]*?\*(?![\w*])|pendiente de (?:confirmar|definición)[^.;)]*)", re.I)
 
 
 def poner_texto(p, texto: str, rpr=None, conservar=False, negrita=False):
@@ -416,11 +430,55 @@ class Plantilla:
             ancho, alto = pic.width, pic.height
             f = min(1.0, Emu(ancho_tw * 635) / ancho, Emu(int(alto_max_cm * 360000)) / alto)
             pic.width, pic.height = int(ancho * f), int(alto * f)
+            svg = ruta.with_suffix(".svg")
+            if marco_clave == "diagrama":   # el diagrama, como objeto: doble clic y se abre en grande
+                if svg.is_file():
+                    self.objeto(run, ruta, svg, int(ancho * f), int(alto * f))
+                else:
+                    avisos.append(f"{ruta.name}: sin {svg.name} al lado, el diagrama no se puede abrir en grande "
+                                  "(diagrama.py svg <flujo>.drawio -o … de appian-diagramas-bpmn)")
         else:
             avisos.append(f"no está la imagen {ruta}: queda el hueco para pegarla")
         self.add(tbl)
         if pie:
             self.par("pie", pie, conservar=True)
+
+    def objeto(self, run, png: Path, svg: Path, ancho_emu: int, alto_emu: int):
+        """Cambia la imagen del run por un objeto incrustado (un paquete con el SVG) que se ve como esa misma imagen: en
+        Word, con doble clic, el diagrama se abre en el navegador, a tamaño completo. Va dentro del documento: sirve
+        también al enviarlo por correo."""
+        from docx.opc.constants import RELATIONSHIP_TYPE as RT
+        from docx.opc.packuri import PackURI
+        from docx.opc.part import Part
+        from docx.oxml import parse_xml
+        self.n_objetos = getattr(self, "n_objetos", 0) + 1
+        k = self.n_objetos
+        bin_ = Part(PackURI(f"/word/embeddings/oleObject{k}.bin"), "application/vnd.openxmlformats-officedocument.oleObject",
+                    paquete_ole(svg.name, svg.read_bytes()), self.d.part.package)
+        r_ole = self.d.part.relate_to(bin_, RT.OLE_OBJECT)
+        r_img, _ = self.d.part.get_or_add_image(str(png))
+        pt = lambda emu: f"{emu / 12700:.1f}pt"
+        formulas = ("if lineDrawn pixelLineWidth 0", "sum @0 1 0", "sum 0 0 @1", "prod @2 1 2", "prod @3 21600 pixelWidth",
+                    "prod @3 21600 pixelHeight", "sum @0 0 1", "prod @6 1 2", "prod @7 21600 pixelWidth", "sum @8 21600 0",
+                    "prod @7 21600 pixelHeight", "sum @10 21600 0")
+        tipo = ('<v:shapetype id="_x0000_t75" coordsize="21600,21600" o:spt="75" o:preferrelative="t" '
+                'path="m@4@5l@4@11@9@11@9@5xe" filled="f" stroked="f"><v:stroke joinstyle="miter"/><v:formulas>'
+                + "".join(f'<v:f eqn="{e}"/>' for e in formulas)
+                + '</v:formulas><v:path o:extrusionok="f" gradientshapeok="t" o:connecttype="rect"/>'
+                  '<o:lock v:ext="edit" aspectratio="t"/></v:shapetype>') if k == 1 else ""
+        obj = parse_xml(
+            f'<w:object xmlns:w="{W}" xmlns:v="urn:schemas-microsoft-com:vml" '
+            f'xmlns:o="urn:schemas-microsoft-com:office:office" '
+            f'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
+            f'w:dxaOrig="{ancho_emu // 635}" w:dyaOrig="{alto_emu // 635}">{tipo}'
+            f'<v:shape id="_x0000_i10{k:02d}" type="#_x0000_t75" style="width:{pt(ancho_emu)};height:{pt(alto_emu)}" '
+            f'o:ole=""><v:imagedata r:id="{r_img}" o:title=""/></v:shape>'
+            f'<o:OLEObject Type="Embed" ProgID="Package" ShapeID="_x0000_i10{k:02d}" DrawAspect="Content" '
+            f'ObjectID="_17000000{k:02d}" r:id="{r_ole}"/></w:object>')
+        for hijo in list(run._r):
+            if hijo.tag != qn("w:rPr"):
+                run._r.remove(hijo)
+        run._r.append(obj)
 
     def imagen_actividad(self, ruta: Path, alto_max_cm=2.6, ancho_max_cm=8.0):
         """La actividad recortada del flujo, pequeña y a la derecha, sin marco ni pie, sobre su ficha."""
@@ -463,6 +521,45 @@ class Plantilla:
         ajustar_columnas(tbl, len(filas[0]), primera=None)
         rellenar_filas(tbl, filas[1:], proto=1, cabecera=filas[0])
         self.add(tbl)
+
+
+def paquete_ole(nombre: str, datos: bytes) -> bytes:
+    """Un objeto «Package» de OLE con un fichero dentro (el oleObject.bin de Word): un fichero compuesto (CFB, sectores
+    de 512 bytes) con un solo flujo, «\x01Ole10Native». El flujo se rellena hasta 4096 bytes para no necesitar el
+    mini-flujo; el fichero lleva su propio tamaño, así que el relleno no se lee."""
+    import struct
+    n = nombre.encode("cp1252", "replace") + b"\0"
+    nativo = (struct.pack("<H", 2) + n + n + struct.pack("<HH", 0, 3) + struct.pack("<I", len(n)) + n
+              + struct.pack("<I", len(datos)) + datos)
+    flujo = struct.pack("<I", len(nativo)) + nativo
+    flujo += b"\0" * max(0, 4096 - len(flujo))
+    SEC, FIN, LIBRE, FATS = 512, 0xFFFFFFFE, 0xFFFFFFFF, 0xFFFFFFFD
+    n_datos = -(-len(flujo) // SEC)
+    n_fat = 1
+    while n_fat * 128 < n_fat + 1 + n_datos:
+        n_fat += 1
+    if n_fat > 109:
+        raise ValueError(f"{nombre}: demasiado grande para incrustarlo ({len(datos)} bytes)")
+    fat = [FATS] * n_fat + [FIN]                                   # los sectores de la FAT y el del directorio
+    primero = n_fat + 1
+    fat += [primero + i + 1 for i in range(n_datos - 1)] + [FIN]   # la cadena del flujo
+    fat += [LIBRE] * (n_fat * 128 - len(fat))
+
+    def entrada(nombre_e, tipo, hijo, inicio, tam, clsid=b"\0" * 16):
+        nom = nombre_e.encode("utf-16-le") + b"\0\0"
+        return (nom.ljust(64, b"\0") + struct.pack("<HBB", len(nom), tipo, 1)
+                + struct.pack("<III", LIBRE, LIBRE, hijo) + clsid + b"\0" * 20 + struct.pack("<IQ", inicio, tam))
+    package = bytes.fromhex("0C000300000000000C00000000000046")    # {0003000C-0000-0000-C000-000000000046}
+    directorio = (entrada("Root Entry", 5, 1, FIN, 0, package)
+                  + entrada("\x01Ole10Native", 2, LIBRE, primero, len(flujo)))
+    vacia = (b"\0" * 64 + struct.pack("<HBB", 0, 0, 0) + struct.pack("<III", LIBRE, LIBRE, LIBRE) + b"\0" * 36
+             + struct.pack("<IQ", 0, 0))
+    directorio += vacia * 2
+    cab = (bytes.fromhex("D0CF11E0A1B11AE1") + b"\0" * 16 + struct.pack("<HHHHH", 0x3E, 3, 0xFFFE, 9, 6) + b"\0" * 6
+           + struct.pack("<IIIIIIIII", 0, n_fat, n_fat, 0, 4096, FIN, 0, FIN, 0)
+           + b"".join(struct.pack("<I", i) for i in range(n_fat)) + struct.pack("<I", LIBRE) * (109 - n_fat))
+    assert len(cab) == SEC and len(directorio) == SEC
+    return cab + b"".join(struct.pack("<I", x) for x in fat) + directorio + flujo.ljust(n_datos * SEC, b"\0")
 
 
 def filas_de(tbl):
@@ -777,6 +874,7 @@ def generar(proyecto: Path, salida: Path | None, plantilla_arg: Path | None) -> 
                 T.add(tbl)
             else:
                 T.bloques([b], base)
+        imagenes = imagenes_correos(proyecto, avs) if avs else {}
         if avs:
             T.par("ejemplos")
             tbl = copy.deepcopy(T.T["correos"])
@@ -786,7 +884,10 @@ def generar(proyecto: Path, salida: Path | None, plantilla_arg: Path | None) -> 
             for k in range(0, len(avs), 2):
                 tr = copy.deepcopy(modelo)
                 for tc, av in zip(tr.findall(qn("w:tc")), avs[k:k + 2] + [None]):
-                    maqueta_correo(tc, av, D)
+                    if av is not None and av[0] in imagenes:   # la imagen del correo, con el diseño del cliente
+                        correo_imagen(T, tc, av, imagenes[av[0]])
+                    else:
+                        maqueta_correo(tc, av, D)
                 tbl.append(tr)
             T.add(tbl)
 
@@ -817,6 +918,8 @@ def generar(proyecto: Path, salida: Path | None, plantilla_arg: Path | None) -> 
     n = seccion("2.6", "2.6 PERIODO DE ESTABILIZACIÓN", clave="h26")
     if n:
         T.bloques(bloques(todo(n)), base)
+
+    simbolos(T.body)
 
     # índice: Word lo actualiza al abrir
     ajustes = T.d.settings.element
@@ -877,24 +980,33 @@ def matriz(T, filas):
     tbl = copy.deepcopy(T.T["matriz"])
     cab = filas[0]
     ajustar_columnas(tbl, len(cab), primera=4070)
+    # las filas de ejemplo de la plantilla, por su texto: la de pantalla, la de parte («› …», si la plantilla la tiene)
+    # y la de acción. Su aspecto (color, alineación, negrita) es el del cliente: el script solo cambia el texto.
     trs = filas_de(tbl)
-    for j, (tc, x) in enumerate(zip(trs[0].findall(qn("w:tc")), cab)):
-        poner_celda(tc, x.upper() if j == 0 else x, conservar=True)
-    grupo, accion = copy.deepcopy(trs[1]), copy.deepcopy(trs[2])
+    unidas = [tr for tr in trs[1:] if len(tr.findall(qn("w:tc"))) == 1]
+    grupo = next((tr for tr in unidas if not texto_de(tr).strip().startswith("›")), unidas[0] if unidas else trs[1])
+    parte = next((tr for tr in unidas if texto_de(tr).strip().startswith("›")), None)
+    accion = next((tr for tr in trs[1:] if len(tr.findall(qn("w:tc"))) > 1), trs[-1])
+    grupo, accion = copy.deepcopy(grupo), copy.deepcopy(accion)
+    if parte is not None:
+        parte = copy.deepcopy(parte)
+    else:   # plantilla sin fila de parte: la de pantalla, más clara y sin negrita
+        parte = copy.deepcopy(grupo)
+        for shd in parte.iter(qn("w:shd")):
+            shd.set(qn("w:fill"), "F4F6F8")
+        for b in list(parte.iter(qn("w:b"))):
+            b.getparent().remove(b)
     for tr in trs[1:]:
         tbl.remove(tr)
+    for j, (tc, x) in enumerate(zip(trs[0].findall(qn("w:tc")), cab)):
+        poner_celda(tc, x.upper() if j == 0 else x, conservar=True)
     for f in filas[1:]:
         es_grupo = bool(f[0].strip()) and not any(x.strip() for x in f[1:])
-        tr = copy.deepcopy(grupo if es_grupo else accion)
+        nombre = f[0].strip("*").strip()
+        tr = copy.deepcopy((parte if nombre.startswith("›") else grupo) if es_grupo else accion)
         tcs = tr.findall(qn("w:tc"))
-        if es_grupo:
-            nombre = f[0].strip("*").strip()
+        if es_grupo:   # la pantalla o, con «› », una de sus partes (sección, modal, pestaña)
             poner_celda(tcs[0], nombre.lstrip("›").strip(), conservar=True)
-            if nombre.startswith("›"):   # una parte de la pantalla (sección, modal, pestaña): centrada, más clara
-                for shd in tr.iter(qn("w:shd")):
-                    shd.set(qn("w:fill"), "F4F6F8")
-                for b in list(tr.iter(qn("w:b"))):
-                    b.getparent().remove(b)
         else:
             for j, tc in enumerate(tcs):
                 v = f[j] if j < len(f) else ""
@@ -902,6 +1014,61 @@ def matriz(T, filas):
                             ("✓" if v.strip().lower() in ("x", "sí", "si") else v))
         tbl.append(tr)
     return tbl
+
+
+SIMBOLO = "Segoe UI Symbol"
+
+
+def simbolos(raiz):
+    """El «✓» en un tipo de letra que lo tiene: con el del documento (Arial, Calibri…), Word lo sustituye por otro que
+    puede pintar un signo cualquiera. Cada ✓ va en su propio run, con el tipo de letra de símbolos."""
+    for r in list(raiz.iter(qn("w:r"))):
+        t = r.find(qn("w:t"))
+        if t is None or not t.text or "✓" not in t.text or len(r.findall(qn("w:t"))) != 1:
+            continue
+        trozos = [x for x in re.split(r"(✓)", t.text) if x]
+        ultimo = r
+        for k, x in enumerate(trozos):
+            nuevo = r if k == 0 else copy.deepcopy(r)
+            nt = nuevo.find(qn("w:t"))
+            nt.text = x
+            nt.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
+            rpr = nuevo.find(qn("w:rPr"))
+            if x == "✓":
+                if rpr is None:
+                    rpr = nuevo.makeelement(qn("w:rPr"), {})
+                    nuevo.insert(0, rpr)
+                for viejo in rpr.findall(qn("w:rFonts")):
+                    rpr.remove(viejo)
+                rpr.insert(0, rpr.makeelement(qn("w:rFonts"), {qn("w:ascii"): SIMBOLO, qn("w:hAnsi"): SIMBOLO,
+                                                                qn("w:cs"): SIMBOLO, qn("w:eastAsia"): SIMBOLO}))
+            elif rpr is not None:
+                for viejo in rpr.findall(qn("w:rFonts")):
+                    if viejo.get(qn("w:ascii")) == SIMBOLO:
+                        rpr.remove(viejo)
+            if k:
+                ultimo.addnext(nuevo)
+                ultimo = nuevo
+
+
+def correo_imagen(T, tc, av, png: Path):
+    """La celda de un ejemplo de correo con su imagen: «NOT-nn Comunicación» y, debajo, la imagen al ancho de la celda."""
+    ps = tc.findall(qn("w:p"))
+    interior = tc.find(qn("w:tbl"))
+    if interior is not None:
+        tc.remove(interior)
+    for p in ps[1:]:
+        tc.remove(p)
+    poner_texto(ps[0], f"{av[0]} {av[1] if len(av) > 1 else ''}".strip(), conservar=True)
+    p = copy.deepcopy(ps[0])
+    for hijo in list(p):
+        if hijo.tag != qn("w:pPr"):
+            p.remove(hijo)
+    tc.append(p)
+    ancho_tw = int(tc.find(".//" + qn("w:tcW")).get(qn("w:w"), "4500")) - 300
+    pic = Paragraph(p, T.d._body).add_run().add_picture(str(png))
+    f = min(1.0, Emu(ancho_tw * 635) / pic.width, Emu(int(9.5 * 360000)) / pic.height)
+    pic.width, pic.height = int(pic.width * f), int(pic.height * f)
 
 
 def maqueta_correo(tc, av, D):
@@ -926,6 +1093,81 @@ def maqueta_correo(tc, av, D):
         jc = ppr.find(qn("w:jc")) if ppr is not None else None
         if jc is not None:
             jc.set(qn("w:val"), "left")
+
+
+def marca(proyecto: Path) -> dict:
+    """La marca del proyecto (prototipo/brand-<id>.json), si la hay."""
+    d = proyecto / "prototipo"
+    for f in sorted(d.glob("brand-*.json")) if d.is_dir() else []:
+        try:
+            return {**json.loads(f.read_text(encoding="utf-8")), "_carpeta": d}
+        except (ValueError, OSError):
+            pass
+    return {}
+
+
+def html_correo(plantilla: str, av, b: dict, color: str) -> str:
+    """Rellena la maqueta de un correo con su fila de 2.4.2: Para, Asunto y el cuerpo, con las variables («[Expediente]»)
+    resaltadas y los enlaces («[Enlace a …]») como enlace."""
+    import base64
+    import html as h
+
+    def celda(k):
+        return av[k] if len(av) > k else ""
+
+    def resaltar(x):
+        x = h.escape(re.sub(r"\*\*(.+?)\*\*", lambda m: m.group(1), x))
+        return re.sub(r"\[([^\]]+)\]", lambda m: f'<span class="{"enlace" if norm(m.group(1)).startswith("enlace") else "var"}">'
+                      f'{m.group(1) if norm(m.group(1)).startswith("enlace") else m.group(0)}</span>', x)
+
+    cuerpo = "".join(f"<p>{resaltar(t.strip())}</p>" for t in re.split(r"<br\s*/?>", celda(5)) if t.strip())
+    cliente = h.escape(str(b.get("name") or ""))
+    logo = cliente
+    f = b.get("_carpeta") / str((b.get("site") or {}).get("logo") or "") if b.get("_carpeta") else None
+    if f and f.is_file() and f.suffix.lower() in (".svg", ".png", ".jpg", ".jpeg"):
+        tipo = {"svg": "image/svg+xml", "jpg": "image/jpeg"}.get(f.suffix[1:].lower(), "image/" + f.suffix[1:].lower())
+        logo = f'<img alt="{cliente}" src="data:{tipo};base64,{base64.b64encode(f.read_bytes()).decode()}">'
+    for k, v in (("PARA", h.escape(re.sub(r"<br\s*/?>", "; ", celda(3)))), ("ASUNTO", resaltar(celda(4))),
+                 ("CUERPO", cuerpo), ("COLOR", "#" + color), ("LOGO", logo), ("CLIENTE", cliente)):
+        plantilla = plantilla.replace("{{" + k + "}}", v)
+    return plantilla
+
+
+def imagenes_correos(proyecto: Path, avs) -> dict:
+    """Una imagen por correo de 2.4.2 (analisis/correos/NOT-nn.png), con la maqueta del cliente
+    (plantillas/correo.html) o la neutra con su marca. Sin navegador, {} y el Word lleva la maqueta en texto."""
+    fichero = proyecto / "plantillas" / "correo.html"
+    plantilla = (fichero if fichero.is_file() else CORREO_NEUTRO).read_text(encoding="utf-8")
+    b = marca(proyecto)
+    color = (color_de_marca(proyecto) or COLORES_NEUTRA[0]).lstrip("#")
+    sys.path.insert(0, str(SKILL.parent / "appian-diagramas-bpmn" / "scripts"))
+    try:
+        import navegador
+        sp = navegador._playwright()
+    except Exception as e:  # noqa: BLE001 - sin navegador, la maqueta en texto
+        avisos.append(f"2.4.2: sin navegador, los correos salen como maqueta en texto ({str(e).splitlines()[0]})")
+        return {}
+    carpeta = proyecto / "analisis" / "correos"
+    carpeta.mkdir(parents=True, exist_ok=True)
+    hechas = {}
+    try:
+        with sp() as p:
+            nav, pg = navegador._pagina(p, ancho=700, alto=900, escala=2)
+            try:
+                for av in avs:
+                    pg.set_content(html_correo(plantilla, av, b, color))
+                    destino = carpeta / f"{re.sub(r'[^A-Za-z0-9_-]', '', av[0]) or 'correo'}.png"
+                    caja = pg.query_selector(".correo") or pg.query_selector("body")
+                    caja.screenshot(path=str(destino))
+                    hechas[av[0]] = destino
+            finally:
+                navegador.cerrar(nav)
+    except Exception as e:  # noqa: BLE001 - un fallo del navegador no para el Word
+        avisos.append(f"2.4.2: no se pudieron pintar los correos ({str(e).splitlines()[0]}); salen como maqueta en texto")
+        return {}
+    print(f"· {len(hechas)} correos pintados en {carpeta.relative_to(proyecto).as_posix()}/"
+          f" con {'plantillas/correo.html' if fichero.is_file() else 'la maqueta neutra'}")
+    return hechas
 
 
 def color_de_marca(proyecto: Path) -> str | None:
@@ -984,6 +1226,28 @@ def a_pdf(fichero: Path, revision: Path) -> Path | None:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def crear_plantilla(proyecto: Path) -> int:
+    """La plantilla del cliente: una copia de la neutra que se retoca en Word una vez, al empezar, y vale para todas las
+    versiones del DF."""
+    destino = proyecto / "plantillas" / "df-cliente.docx"
+    if destino.exists():
+        print(f"Ya existe {destino}: se retoca en Word; no se sobrescribe.")
+        return 1
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(NEUTRA, destino)
+    color = color_de_marca(proyecto)
+    if color:
+        recolorear(destino, color)
+    print(f"✓ {destino}")
+    correo = destino.with_name("correo.html")
+    if not correo.exists():
+        shutil.copyfile(CORREO_NEUTRO, correo)
+        print(f"✓ {correo}: la maqueta de los correos; se retoca una vez con el diseño de los correos del cliente")
+    print("  Ábrela en Word y cambia, sin tocar los textos de ejemplo: logos, colores, tipo de letra y pie; y el aspecto"
+          " de las filas de ejemplo de las tablas (en la matriz, la de pantalla, la de parte «› …» y la de acción).")
+    return 0
+
+
 def main(argv):
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -1002,13 +1266,16 @@ def main(argv):
         return None
     salida, plantilla = opcion("-o"), opcion("--plantilla")
     pdf = "--pdf" in args
-    args = [a for a in args if a != "--pdf"]
+    crear = "--crear-plantilla" in args
+    args = [a for a in args if a not in ("--pdf", "--crear-plantilla")]
     if not args:
         print(__doc__)
         return 2
     proyecto = Path(args[0]).resolve()
     if proyecto.name == "analisis":
         proyecto = proyecto.parent
+    if crear:
+        return crear_plantilla(proyecto)
     hecho = generar(proyecto, Path(salida).resolve() if salida else None, Path(plantilla) if plantilla else None)
     print(f"✓ {hecho}")
     if pdf:

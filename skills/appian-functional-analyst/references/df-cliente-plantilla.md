@@ -169,6 +169,10 @@ resolución, y termina con la solicitud autorizada, denegada o archivada.
 - El diagrama: el PNG que dibuja `appian-diagramas-bpmn`. El texto entre corchetes es el pie de figura. Sin diagrama,
   la línea queda y el Word deja el hueco. Si el flujo ya está dibujado (el .drawio del equipo o del cliente), se usa ese:
   su página vigente, sola, en `analisis/diagramas/`, y su PNG con `diagrama.py png` de `appian-diagramas-bpmn`.
+- **El diagrama se abre en grande**: junto al PNG, su SVG con el mismo nombre (`diagrama.py svg <flujo>.drawio -o
+  analisis/diagramas/<nombre>.svg [--pagina N]`). El Word inserta el diagrama como objeto: se ve como el PNG y, con
+  doble clic, se abre el SVG en el navegador, a tamaño completo. Va dentro del Word, también al enviarlo. Sin el SVG,
+  sale solo la imagen y el script lo avisa. Cuando cambia el diagrama, se vuelven a sacar los dos.
 - **Los estados y las acciones son los del diagrama**, con el mismo nombre en las reglas comunes, las actividades, las
   pantallas, la matriz y el prototipo. Si un documento o una reunión usa otros, manda el diagrama vigente; la diferencia
   va a `df-cliente-pendientes.md` y, si hay que cambiar el flujo, se cambia primero el diagrama.
@@ -225,8 +229,8 @@ en este orden:
 | Ejecución esperada | 5 días hábiles desde que llega (ver regla común "Plazos"). |
 ```
 
-- **La actividad en el flujo**: `![Nombre](diagramas/actividades/<nombre>.png)`, la primera línea de la ficha. La recorta
-  del diagrama `diagrama.py actividades <flujo>.drawio -o analisis/diagramas/actividades --nombre "<Actividad>"…` de
+- **La actividad en el flujo**: `![Nombre](diagramas/actividades/<nombre>.png)`, la primera línea de la ficha: la caja
+  con lo que se monta sobre ella (el rol, el paso, el icono), sin flechas. La recorta del diagrama `diagrama.py actividades <flujo>.drawio -o analisis/diagramas/actividades --nombre "<Actividad>"…` de
   `appian-diagramas-bpmn`: un `--nombre` por actividad, con su texto exacto en el diagrama (sin nombres recorta todas
   las formas con texto, también las notas; `--pagina` elige la página). Cuando cambia el diagrama, se vuelve a lanzar.
   En el Word sale pequeña y a la derecha, sobre la ficha; sin la imagen, la ficha sale sin ella y el script lo avisa.
@@ -329,8 +333,9 @@ las pantallas describen todo lo que existe y no dicen quién lo ve. Un cambio de
 Los roles deciden qué información ve cada persona y qué acciones puede hacer en las solicitudes. Su propósito es que
 cada persona acceda solo a lo que le corresponde según su papel en el proceso, sin configurarlo caso por caso.
 
-Todas las personas de la organización pueden registrar solicitudes y ver las suyas. La bandeja del área, la resolución
-y los datos maestros quedan reservados a los roles de la tabla.
+- Por defecto, cualquier persona de la organización registra solicitudes y ve las suyas.
+- La bandeja del área, la resolución y los datos maestros quedan reservados a los roles de la tabla.
+- Fuera de su tarea, cada rol ve la solicitud en modo consulta.
 
 ##### Roles
 
@@ -341,6 +346,8 @@ y los datos maestros quedan reservados a los roles de la tabla.
 | Responsable del área | Resuelve las solicitudes y mantiene los datos maestros. | Datos maestros → Grupos |
 
 ##### Matriz de permisos
+
+Las acciones de una tarea, solo quien tiene la tarea del paso en que está la solicitud.
 
 | Acción | Unidad solicitante | Área de autorizaciones | Responsable del área |
 |---|---|---|---|
@@ -361,8 +368,22 @@ y los datos maestros quedan reservados a los roles de la tabla.
 \*Ver solicitudes: la unidad solicitante solo ve las de su unidad.
 ```
 
-- **Descripción general**: qué regulan los roles y para qué; el acceso por defecto; lo que queda restringido.
-- **Roles**: uno por fila, con el nombre que usan las actividades y las pantallas. Si un rol se da solo al pasar algo
+- **Descripción general**: qué regulan los roles y para qué, en una frase; después, en viñetas, el acceso por defecto,
+  lo que queda restringido y lo que vale para todos los roles (quién ve en modo consulta). No cuenta lo que hace cada
+  rol, que está en la tabla, ni quién puede hacer cada acción, que está en la matriz: lo mismo escrito en tres sitios
+  acaba diciendo tres cosas distintas.
+- **Cómo se escribe**, aquí y en la tabla:
+  - cada rol, con su nombre exacto de la tabla y una sola vez por frase; cómo se le da el rol (el grupo, el perfil de
+    otro sistema) va solo en «Dónde se define» («las personas de la Unidad X con el rol Y para crear Z crean Z» se
+    queda en «la Unidad X crea…»);
+  - un sujeto y una idea por frase; sin repetir el verbo en el nombre («crean incidencias para crear incidencias»);
+  - el alcance con las mismas palabras en todo el documento: «de su departamento», «de todos los departamentos»,
+    «en modo consulta»;
+  - lo que se diga de quién puede hacer algo (cancelar, comentar, crear) tiene que coincidir con la matriz, rol por rol
+    y con su límite («hasta la aprobación»). Antes de entregar, se repasa cada frase contra la matriz.
+- **Roles**: uno por fila, con el nombre que usan las actividades y las pantallas. La descripción, en una a tres frases
+  cortas: qué hace en el proceso (las actividades, con su nombre) y sobre qué (las de su departamento, todas); no la
+  lista de sus acciones. Si un rol se da solo al pasar algo
   (al asignar una tarea, al consultar a alguien), se dice en su descripción y qué otro rol recibe con ello («Tras su
   asignación, también pasa a ser visualizador de la solicitud»). «Dónde se define»: datos maestros
   (con la ruta), un campo del registro (quien crea, el asignado) o el sistema de usuarios del cliente. Un rol que no
@@ -372,8 +393,16 @@ y los datos maestros quedan reservados a los roles de la tabla.
   La pantalla, en una fila con solo su nombre; cada parte, debajo, en otra fila con solo su nombre precedido de «› »
   (`| › Documentación | | |`). En el Word las dos salen centradas y ocupando toda la fila, la de la parte más clara.
   Debajo de cada una van sus acciones, con «✓» donde está permitida (vacía, no permitida). Toda
-  acción descrita en 2.3 está en la matriz, también «Ver sección …». Los matices, con asterisco en la acción o el rol y
-  la aclaración debajo, en una línea que empieza por `\*`. Si una columna agrupa varios roles, se dice con asterisco.
+  acción descrita en 2.3 está en la matriz, también «Ver sección …». El aspecto de las filas (colores, alineación,
+  subrayado) es el de la plantilla del cliente (`df-cliente-construir.md` §1): el script copia sus filas de ejemplo.
+- **Las condiciones de la matriz**:
+  - lo que vale para casi todas las filas («solo quien tiene la tarea del paso») va en una frase encima de la tabla,
+    no como asterisco en cada «✓»;
+  - las excepciones, con asterisco junto al «✓» o en la acción y la aclaración debajo de la tabla, una por línea que
+    empieza por `\*`, `\*\*`…; tres como mucho: con más, la matriz no se lee y hay que partir la fila (una acción por
+    caso) o subir la condición a la frase de arriba;
+  - la aclaración dice la condición y, si hace falta, cita la regla común por su nombre; no repite su texto.
+  Si una columna agrupa varios roles, se dice con asterisco.
 
 #### 2.4.2 Notificaciones por correo
 
@@ -394,8 +423,11 @@ Para qué lo lee el cliente: validar cuándo sale cada correo, a quién y con qu
 - **Asunto**: `<Aplicación> – [ID del registro] – <Texto>`.
 - **Cuerpo**: el texto literal, con las variables entre corchetes y el enlace al registro; `<br>` separa párrafos.
   Varios correos con la misma lógica que otro: «Misma lógica que NOT-01» en las columnas que se repiten.
-- El Word añade, en «Ejemplos visuales de las notificaciones», una maqueta de cada correo hecha con esta tabla. Si no
-  hay correos, «No hay.».
+- El Word añade, en «Ejemplos visuales de las notificaciones», la imagen de cada correo, dos por fila, hecha con esta
+  tabla: Para, Asunto y el cuerpo, con las variables resaltadas y el enlace como enlace. Sale con el diseño de los correos
+  del cliente (`<p>/plantillas/correo.html`, que se fija al empezar: `df-cliente-construir.md` §1) o, si no lo hay, con
+  la maqueta neutra y el color y el logo de la marca del proyecto. Las imágenes quedan en `analisis/correos/NOT-nn.png`.
+  Sin navegador, sale la maqueta en texto y el script lo avisa. Si no hay correos, «No hay.».
 
 ### 2.5 Métricas y KPIs
 

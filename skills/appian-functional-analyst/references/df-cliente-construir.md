@@ -9,6 +9,14 @@ Se apoya en lo que el plugin ya hace con las fuentes: `leer_fuentes.py` para cat
 
 ## 1. Desde cero
 
+**El estilo del cliente, una vez y al principio.** El Word del DF sale con la plantilla del proyecto
+(`<p>/plantillas/df-cliente.docx`) y los correos de 2.4.2, con su maqueta (`<p>/plantillas/correo.html`); los dos se
+fijan antes de la primera entrega y valen para todas las versiones. `df_cliente_docx.py <p> --crear-plantilla` los crea
+desde los neutros (con el color de la marca del prototipo, si la hay); después se retocan con lo que pase el cliente
+(un documento suyo, una captura de su matriz o de sus correos): en Word, los logos, los colores, la letra, el pie y las
+filas de ejemplo de las tablas (en la matriz, la de pantalla, la de parte «› …» y la de acción); en el HTML, la banda,
+el logo, el aviso y el pie del correo. Los textos de ejemplo («[…]») y los marcadores («{{PARA}}») se dejan.
+
 1. **Catalogar todo** lo que se haya pasado: `leer_fuentes.py <ficheros o carpetas> -o <p>/fuentes/`. Lo que llega por
    el chat también es una fuente (`ingesta-fuentes.md` §1).
 2. **Leer todas las fuentes antes de escribir**, en orden de fecha. Las reuniones posteriores cambian lo anterior: lo

@@ -1661,6 +1661,96 @@ def pruebas_df_cliente_word(tmp):
     c, out = corre(S / "df_cliente_docx.py", p, "--plantilla", rota)
     ok("df_cliente_docx.py con una plantilla a la que le falta una pieza: error que dice de dónde partir",
        c != 0 and "h4" in out and "df-cliente.docx" in out, out)
+    pruebas_df_cliente_estilo(tmp)
+
+
+def pruebas_df_cliente_estilo(tmp):
+    """El estilo del cliente y lo que se ve en el Word: la plantilla del cliente (--crear-plantilla) da el aspecto de las
+    filas de la matriz; el «✓» lleva un tipo de letra que lo tiene; una aclaración partida en dos líneas sale entera;
+    el diagrama va como objeto con su SVG; los correos, como imagen con la maqueta del cliente (o en texto sin
+    navegador)."""
+    import docx  # noqa: F401 - ya comprobado en pruebas_df_cliente_word
+    sys.path.insert(0, str(S))
+    import df_cliente_docx as dfc_mod
+    p = tmp / "DF cliente estilo"
+    shutil.copytree(DATOS / "df-cliente", p)
+    dfc = p / "analisis" / "df-cliente.md"
+    editar(dfc, "\\*Ver solicitudes:", "\\*\\*\\*\\*\\*Aclaración partida\nen dos líneas.\n\n\\*Ver solicitudes:")
+    diag = p / "analisis" / "diagramas"
+    shutil.copyfile(diag / "actividades" / "revisar-la-solicitud.png", diag / "solicitud.png")
+    (diag / "solicitud.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"><text>flujo</text></svg>', encoding="utf-8")
+
+    c, out = corre(S / "df_cliente_docx.py", p, "--crear-plantilla")
+    plantilla = p / "plantillas" / "df-cliente.docx"
+    ok("--crear-plantilla: la plantilla del cliente y la maqueta de sus correos, copiadas de las neutras",
+       c == 0 and plantilla.is_file() and (p / "plantillas" / "correo.html").is_file(), out)
+    c, out = corre(S / "df_cliente_docx.py", p, "--crear-plantilla")
+    ok("--crear-plantilla no sobrescribe la plantilla del cliente", c == 1 and "no se sobrescribe" in out, out)
+    # el cliente retoca la fila de parte («› …») en Word: aquí, su color
+    tmpz = plantilla.with_suffix(".tmp")
+    with zipfile.ZipFile(plantilla) as zin, zipfile.ZipFile(tmpz, "w", zipfile.ZIP_DEFLATED) as zout:
+        for it in zin.infolist():
+            data = zin.read(it.filename)
+            if it.filename == "word/document.xml":
+                data = data.replace(b'w:fill="F4F6F8"', b'w:fill="ABCDEF"')
+            zout.writestr(it, data)
+    tmpz.replace(plantilla)
+
+    c, out = corre(S / "df_cliente_docx.py", p, "-o", p / "estilo.docx", env={"DIAGRAMAS_SIN_NAVEGADOR": "1"})
+    z = zipfile.ZipFile(p / "estilo.docx") if (p / "estilo.docx").is_file() else None
+    xml = z.read("word/document.xml").decode("utf-8") if z else ""
+    filas = re.findall(r"<w:tr[ >].*?</w:tr>", xml, re.S)
+    parte = [tr for tr in filas if re.sub(r"<[^>]+>", "", tr) == "Nueva solicitud" and "w:gridSpan" in tr]
+    ok("la fila de parte de la matriz sale con el aspecto de la fila de ejemplo de la plantilla del cliente",
+       c == 0 and len(parte) == 1 and 'w:fill="ABCDEF"' in parte[0], out)
+    checks = re.findall(r"<w:r>(?:(?!</w:r>).)*<w:t[^>]*>✓</w:t></w:r>", xml, re.S)
+    ok("cada «✓» en su run, con el tipo de letra de símbolos (con el del documento, Word pinta otro signo)",
+       bool(checks) and all('w:ascii="Segoe UI Symbol"' in r for r in checks)
+       and not re.search(r"<w:t[^>]*>[^<]*✓[^<]+</w:t>", xml), str(len(checks)))
+    texto = re.sub(r"<[^>]+>", "", xml)
+    ok("una aclaración de la matriz partida en dos líneas sale en un párrafo, con sus asteriscos",
+       "*****Aclaración partida en dos líneas." in texto, texto[-400:])
+    ok("el diagrama, como objeto con su SVG dentro (doble clic y se abre en grande)",
+       'ProgID="Package"' in xml and z is not None and any(n.startswith("word/embeddings/oleObject") for n in z.namelist())
+       and b"<text>flujo</text>" in z.read("word/embeddings/oleObject1.bin"), out)
+    bin_ = dfc_mod.paquete_ole("a.svg", b"x" * 10000)
+    ok("el objeto es un fichero compuesto de OLE con el flujo «Ole10Native» y el fichero entero",
+       bin_[:8] == bytes.fromhex("D0CF11E0A1B11AE1") and len(bin_) % 512 == 0
+       and "\x01Ole10Native".encode("utf-16-le") in bin_ and b"x" * 10000 in bin_, str(len(bin_)))
+    ok("sin navegador, los correos salen en texto y lo avisa",
+       "sin navegador, los correos salen como maqueta en texto" in out and "Para:" in texto, out)
+    sin_svg = p / "sin-svg.docx"
+    (diag / "solicitud.svg").unlink()
+    c, out = corre(S / "df_cliente_docx.py", p, "-o", sin_svg, env={"DIAGRAMAS_SIN_NAVEGADOR": "1"})
+    ok("sin el SVG al lado, el diagrama sale como imagen y avisa de cómo sacarlo",
+       c == 0 and "diagrama.py svg" in out and b'ProgID="Package"' not in zipfile.ZipFile(sin_svg).read("word/document.xml"),
+       out)
+
+    try:
+        import playwright  # noqa: F401
+    except ImportError:
+        print("· correos del DF del cliente como imagen: falta Playwright; no se prueba")
+        return
+    (p / "plantillas" / "correo.html").write_text(
+        (p / "plantillas" / "correo.html").read_text(encoding="utf-8").replace("{{COLOR}}", "#7AB800"), encoding="utf-8")
+    c, out = corre(S / "df_cliente_docx.py", p, "-o", p / "correos.docx")
+    pngs = sorted(x.name for x in (p / "analisis" / "correos").glob("*.png")) if (p / "analisis" / "correos").is_dir() else []
+    if "sin navegador" in out or "no se pudieron pintar" in out:
+        print("· correos del DF del cliente como imagen: no hay navegador; no se prueba")
+        return
+    xml = zipfile.ZipFile(p / "correos.docx").read("word/document.xml").decode("utf-8") if c == 0 else ""
+    parrafos = re.findall(r"<w:p[ >].*?</w:p>", xml, re.S)
+    desde = next((k for k, x in enumerate(parrafos) if re.sub(r"<[^>]+>", "", x).lower().startswith("ejemplos visuales")),
+                 len(parrafos))
+    ejemplos = "".join(parrafos[desde:])
+    ok("los correos, una imagen por NOT con la maqueta del cliente, en analisis/correos/ y en el Word",
+       c == 0 and pngs == ["NOT-02.png"] and "plantillas/correo.html" in out
+       and ejemplos.count("<w:drawing>") == 1 and "Para:" not in re.sub(r"<[^>]+>", "", ejemplos), out)
+    ok("html_correo: Para, Asunto, las variables resaltadas y el enlace como enlace",
+       all(x in dfc_mod.html_correo("{{PARA}}|{{ASUNTO}}|{{CUERPO}}", ["NOT-09", "X", "", "Rol A", "App – [Número]",
+                                                                       "Hola.<br>Ver [Enlace a la solicitud]."], {}, "112233")
+           for x in ("Rol A|", '<span class="var">[Número]</span>', "<p>Hola.</p>",
+                     '<span class="enlace">Enlace a la solicitud</span>')), "")
 
 
 def pruebas_repositorio(tmp):
