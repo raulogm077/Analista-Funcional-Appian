@@ -283,3 +283,11 @@ La extracción no usa `getObjectDependents`: su parámetro `object` no se deduce
 manual (`dependientes_de` lo dice). En P5, los dependientes pedidos a mano coincidieron con las aristas del grafo; en
 P5b, `calledBy` salió 0 donde la llamada a mano daba una constante, y quedó sin comprobar si al grafo le falta esa
 arista. `verificar` sí la usa para los casos de lo que depende de una issue.
+
+## Prototipos: lo que pidió un proyecto de prueba (rama `yaroslav/prototipos`)
+
+Lo pendiente, en [siguiente-version.md](siguiente-version.md) §4. El proyecto de prueba queda fuera del repositorio.
+
+| Punto | Commit | Prueba y alcance |
+|---|---|---|
+| Desplegables, fechas y `refreshAfter` KEYPRESS en el kit (§4.1 y §4.3) | `e412344` | El proyecto los cambiaba con un ajuste local del HTML construido, que se perdía al reconstruir: la persona que revisaba vio dos veces el formato antiguo. Ahora los trae `appian-kit.js`, con los textos en español e inglés y sin colores del cliente (usa los de la marca). `test_desplegables.py`, nueva en el selftest: roja con el kit anterior (sin buscador) y verde ahora en sus siete casos (múltiple que no se cierra al marcar y no crece, «•••» con todos, única que cierra al elegir, filtro de usuario, rango de fechas, fecha escrita o elegida, KEYPRESS que conserva el foco y lista dentro de un modal). Selftest de prototipos: Kit listo. **En el caso real**, el prototipo del proyecto construido con el kit de la rama y sin el ajuste: `validate.py` sin avisos, `smoke_test.py` 16 pantallas y 104 clics sin errores, y 37 de 38 capturas idénticas al píxel a las que hacía el ajuste; la otra, igual a la vista. Límites: el proyecto usa el plugin instalado, así que el ajuste local sigue haciendo falta allí hasta que llegue la versión; `a!pickerFieldUsers` y la fecha y hora no cambian; no se ha probado con `--plugin-dir` en una sesión |
