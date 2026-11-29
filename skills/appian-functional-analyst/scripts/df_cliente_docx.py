@@ -998,6 +998,7 @@ def matriz(T, filas):
             b.getparent().remove(b)
     for tr in trs[1:]:
         tbl.remove(tr)
+    sin_ver(filas[1:])
     for j, (tc, x) in enumerate(zip(trs[0].findall(qn("w:tc")), cab)):
         poner_celda(tc, x.upper() if j == 0 else x, conservar=True)
     for f in filas[1:]:
@@ -1014,6 +1015,23 @@ def matriz(T, filas):
                             ("✓" if v.strip().lower() in ("x", "sí", "si") else v))
         tbl.append(tr)
     return tbl
+
+
+def sin_ver(filas):
+    """Cada página y cada sección de la matriz lleva su «Ver …»: quién la ve es un permiso más. Un grupo cuya acción
+    se llama como él («› Crear incidencia» → «Crear incidencia») es un modal o una acción, y no lo necesita."""
+    grupos, actual = [], None
+    for f in filas:
+        nombre = f[0].strip("*").strip()
+        if nombre and not any(x.strip() for x in f[1:]):
+            actual = [nombre.lstrip("›").strip(), []]
+            grupos.append(actual)
+        elif actual is not None and nombre:
+            actual[1].append(norm(nombre.rstrip("*")))
+    faltan = [g for g, acc in grupos if acc and not any(a.startswith("ver ") for a in acc) and norm(g) not in acc]
+    if faltan:
+        avisos.append("matriz de permisos: sin «Ver …» en " + ", ".join(f"«{g}»" for g in faltan)
+                      + ": cada página y cada sección lleva quién la ve («Ver la página …», «Ver la sección …»); un modal, no")
 
 
 SIMBOLO = "Segoe UI Symbol"

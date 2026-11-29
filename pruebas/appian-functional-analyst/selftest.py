@@ -1717,6 +1717,9 @@ def pruebas_df_cliente_estilo(tmp):
     ok("el objeto es un fichero compuesto de OLE con el flujo «Ole10Native» y el fichero entero",
        bin_[:8] == bytes.fromhex("D0CF11E0A1B11AE1") and len(bin_) % 512 == 0
        and "\x01Ole10Native".encode("utf-16-le") in bin_ and b"x" * 10000 in bin_, str(len(bin_)))
+    aviso_ver = next((l for l in out.splitlines() if "sin «Ver …»" in l), "")
+    ok("matriz: avisa de la página sin su «Ver …» y no de la que lo tiene",
+       "«Datos maestros»" in aviso_ver and "«Solicitudes»" not in aviso_ver, out)
     ok("sin navegador, los correos salen en texto y lo avisa",
        "sin navegador, los correos salen como maqueta en texto" in out and "Para:" in texto, out)
     sin_svg = p / "sin-svg.docx"

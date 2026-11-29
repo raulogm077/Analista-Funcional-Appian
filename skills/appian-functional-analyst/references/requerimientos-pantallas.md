@@ -45,6 +45,18 @@ inventario no va en el DF; sirve para el repaso del §9.
   demás pantallas la citan por ese nombre: «(se describe en la pantalla "Nueva solicitud")». Nunca por número.
 - Lo que se repite igual en varias pantallas se describe una vez (en «Pantallas comunes» o en la primera) y las demás
   lo citan: «mismo comportamiento que en la pantalla "Bandeja de solicitudes"».
+- **La estructura general de cada registro, siempre**, aunque nadie la pida: la primera pantalla del registro,
+  «<Registro> – Estructura general», antes de las de sus secciones. Su «Lógica General» dice:
+  1. desde dónde se abre la ficha y desde dónde la tarea, y en qué se diferencian (la tarea añade los datos del paso y
+     la sección «Acciones»);
+  2. la cabecera, estructurada (como en «Registro» del §6): el tipo de registro y el paso, el título y su estado, la
+     descripción, los datos clave, los botones y la línea de progreso; lo que cambia según el estado;
+  3. las secciones, en el orden en que se ven, una línea cada una: qué contiene y dónde se describe («se describe en la
+     pantalla "Solicitud – Documentación"»);
+  4. cómo se ven y se abren las secciones (desplegables, pestañas, todas a la vista) y **cuál está abierta por
+     defecto** al entrar en la ficha y en la tarea; si se recuerda la última abierta;
+  5. el banner o el aspecto del registro en un estado final (cancelado, finalizado: en modo consulta).
+  Lo propio de cada sección va en su pantalla, no aquí.
 - **La ficha y la tarea son pantallas distintas.** La ficha de un registro es para consultarlo: se abre desde el
   listado y no lleva acciones de flujo. Lo que se hace en un paso (editar los datos del paso, elegir la acción que lo
   hace avanzar) va en la tarea, que se abre desde la bandeja de tareas. Una sección «Acciones» solo existe en la tarea.

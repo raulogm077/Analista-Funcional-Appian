@@ -311,6 +311,9 @@ Caso 1: bandeja del área de autorizaciones con solicitudes pendientes.
   de configuración de la propia solución (de flujos, de plantillas, de permisos) es un área más.
 - `#### 2.3.n Pantallas <Área>` abre cada área; `##### <Nombre de la pantalla>`, cada pantalla, modal o sección de un
   registro que se describe por separado; `###### …`, sus apartados.
+- **Cada registro empieza por su estructura general**: antes de sus secciones, una pantalla
+  `##### <Registro> – Estructura general` (§3 de `requerimientos-pantallas.md`): la cabecera, las secciones en orden y
+  la que está abierta al entrar, en la ficha y en la tarea. Las secciones, después, cada una con su pantalla.
 - Los apartados, su orden, qué va en cada uno y cómo se describe cada elemento: `requerimientos-pantallas.md`.
 - La captura la pone `appian-prototipos` en `../prototipo/capturas/`, o es la que pasa el cliente. El prototipo solo
   enlaza sus capturas en las fichas PAN del funcional: en el DF del cliente, la línea de la imagen la pone el analista,
@@ -352,20 +355,26 @@ Las acciones de una tarea, solo quien tiene la tarea del paso en que está la so
 | Acción | Unidad solicitante | Área de autorizaciones | Responsable del área |
 |---|---|---|---|
 | Bandeja de solicitudes | | | |
-| Ver solicitudes | ✓* | ✓ | ✓ |
+| Ver la página "Bandeja de solicitudes" | ✓* | ✓ | ✓ |
 | › Nueva solicitud | | | |
 | Crear solicitud | ✓ | | |
 | Solicitud | | | |
+| Ver la ficha de la solicitud | ✓* | ✓ | ✓ |
+| › Cabecera | | | |
+| Ver la cabecera | ✓* | ✓ | ✓ |
+| Cancelar solicitud | ✓ | ✓ | |
 | › Documentación | | | |
-| Ver documentación | ✓* | ✓ | ✓ |
+| Ver la sección "Documentación" | ✓* | ✓ | ✓ |
 | Añadir documento | ✓ | ✓ | |
 | › Acciones de la tarea | | | |
+| Ver la sección "Acciones" | | ✓ | ✓ |
 | Devolver solicitud | | ✓ | ✓ |
 | Resolver solicitud | | | ✓ |
 | Datos maestros | | | |
+| Ver la página "Datos maestros" | | | ✓ |
 | Gestionar espacios | | | ✓ |
 
-\*Ver solicitudes: la unidad solicitante solo ve las de su unidad.
+\*La unidad solicitante solo ve las de su unidad.
 ```
 
 - **Descripción general**: qué regulan los roles y para qué, en una frase; después, en viñetas, el acceso por defecto,
@@ -393,7 +402,11 @@ Las acciones de una tarea, solo quien tiene la tarea del paso en que está la so
   La pantalla, en una fila con solo su nombre; cada parte, debajo, en otra fila con solo su nombre precedido de «› »
   (`| › Documentación | | |`). En el Word las dos salen centradas y ocupando toda la fila, la de la parte más clara.
   Debajo de cada una van sus acciones, con «✓» donde está permitida (vacía, no permitida). Toda
-  acción descrita en 2.3 está en la matriz, también «Ver sección …». El aspecto de las filas (colores, alineación,
+  acción descrita en 2.3 está en la matriz.
+- **Ver es un permiso más, siempre**: la primera fila de cada página es «Ver la página "…"» (o «Ver la ficha de …») y
+  la de cada sección, pestaña o cabecera, «Ver la sección "…"», aunque la vean todos los roles. Un modal o una acción
+  que forma grupo propio (`| › Nueva solicitud |`) no lo lleva: lo da su acción. El script avisa de la página o la
+  sección sin su «Ver …». El aspecto de las filas (colores, alineación,
   subrayado) es el de la plantilla del cliente (`df-cliente-construir.md` §1): el script copia sus filas de ejemplo.
 - **Las condiciones de la matriz**:
   - lo que vale para casi todas las filas («solo quien tiene la tarea del paso») va en una frase encima de la tabla,
