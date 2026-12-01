@@ -1,7 +1,8 @@
 # Muchas fuentes o una aplicación grande
 
 Cuándo: más de unas 5 reuniones largas para arrancar, más de 5 procesos o el análisis base de una aplicación existente
-(§4). Probado con 25 reuniones (≈27.000 líneas) y una aplicación de 5 módulos.
+(§4). Probado con 25 reuniones (≈27.000 líneas), una aplicación de 5 módulos y, para el DF del cliente, 24 reuniones
+(≈250.000 palabras).
 
 ## 1. Una nota por fuente, antes de escribir
 Nadie retiene 25 reuniones a la vez. Primero una nota por fuente en `notas/FU-xx.md`, proporcional a la fuente (siempre más
@@ -16,9 +17,22 @@ devuelve cada sistema) · Cifras para los indicadores. La cabecera de la nota di
 (`ingesta-fuentes.md` §3) y qué reunión anterior sustituye, si cambia de criterio.
 
 Si la sesión permite lanzar agentes, reparte las fuentes en bloques **cronológicos** de unas 20.000 a 25.000
-palabras (el catálogo las cuenta), cada uno con estas instrucciones. Si una fuente supera el bloque, divide su lectura
+palabras (el catálogo las cuenta): las fuentes pequeñas se juntan con las siguientes y una que supera el bloque se lee
 por tramos conservando sus citas. Si no, fuente a fuente, guardando cada nota antes de seguir. Las duplicadas que el
 catálogo marca explícitamente como cubiertas por otra no se vuelven a leer.
+
+Las notas son extracción, no redacción: si la sesión deja elegir el modelo de los agentes, uno más barato basta (en
+Claude Code, `model: "sonnet"`). Cuesta: cada bloque gasta del orden de 150.000 tokens, porque cada agente lee su
+bloque entero; con 20 o más reuniones, avisa antes al usuario. A cada agente, este encargo, con su bloque y su carpeta:
+
+```text
+Lee entera cada fuente de tu bloque (<ficheros de fuentes/>) y escribe su nota en <p>/notas/FU-xx.md, en castellano.
+Cabecera: «# FU-xx · <título> · <fecha>», si es del cliente o interna y qué reunión anterior sustituye, si cambia de
+criterio. Después, solo las secciones con contenido, en este orden: <la lista de arriba, con las del DF del cliente si
+lo hay>. Cada dato con su cita [FU-xx hh:mm:ss]; los nombres de las personas solo en «Hablantes → rol»; lo demás, por
+su rol. Siempre más corta que la fuente, sin dejar fuera decisiones, cambios ni preguntas. No escribas nada más.
+Devuelve en cinco líneas qué fuentes has hecho y las contradicciones con fuentes anteriores que has visto.
+```
 
 ## 2. Checkpoint
 El resumen del paso 2 del SKILL.md se hace desde las notas. Propón ahí los módulos (uno por proceso o
@@ -64,3 +78,19 @@ Antes de cualquier evolutivo, el análisis base tiene **toda** la aplicación, c
   inferida; nada es 🔒 salvo lo que venga de un DF validado. Las historias de lo que ya existe no llevan prioridad («—»).
 - Es la versión 1.0, sin unidad de cambio: construida y en producción por definición (`cambios.md`). El Word, solo si se
   pide.
+
+## 5. El DF del cliente con muchas fuentes
+Las notas de 20 reuniones no caben junto con las plantillas en el contexto de quien escribe el DF. Entre las notas y
+la redacción va un paso:
+1. **El esqueleto de lo vigente**, `notas/00-esqueleto.md`, desde todas las notas (tú o un agente): los roles; los
+   estados; las actividades con su ACT, su rol y cada acción con su nombre exacto y el estado al que lleva; las
+   pantallas por área con su nombre exacto (también los modales y las secciones de cada registro); las reglas comunes
+   con su título; los correos con su NOT y su nombre; las contradicciones con la decisión que vale y su cita. Cada cambio
+   de criterio, ya como fila D de `decisiones.md`.
+2. **La redacción repartida**: un agente para 1, 2.1 y 2.2; uno por área de pantallas de 2.3; uno para 2.4 a 2.6. Cada
+   uno lee el esqueleto, las notas que le tocan y `df-cliente-plantilla.md` (solo su sección), y escribe
+   `analisis/partes/<n>.md` y sus filas de fuentes y de pendientes. **El esqueleto es el contrato**: los nombres de
+   pantallas, reglas, acciones y correos se copian de él, ni se traducen ni se inventan; lo que falte en él se pide a
+   quien reparte, no se crea.
+3. **Unir** las partes en `df-cliente.md`, en el orden de la plantilla; borrar `analisis/partes/` (la carpeta no se
+   queda en el proyecto) y `comprobar.py <p> --df-cliente`, que encuentra lo citado por un nombre que no existe.

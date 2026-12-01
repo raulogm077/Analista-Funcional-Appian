@@ -660,6 +660,7 @@ def generar(proyecto: Path, salida: Path | None, plantilla_arg: Path | None) -> 
         raise SystemExit(f"No está {md_path}: créalo con proyecto.py iniciar --df-cliente y escríbelo con "
                          "references/df-cliente-plantilla.md")
     lineas = limpiar(md_path.read_text(encoding="utf-8"))
+    texto_md = "\n".join(lineas)
     D = cabecera_doc(lineas)
     arbol = secciones(lineas)
 
@@ -853,7 +854,7 @@ def generar(proyecto: Path, salida: Path | None, plantilla_arg: Path | None) -> 
                     T.add(tbl)
                 elif b[0] == "tabla" and t.startswith("matriz"):
                     T.par("leyenda")
-                    T.add(matriz(T, b[1]))
+                    T.add(matriz(T, b[1], modales(texto_md)))
                 else:
                     T.bloques([b], base)
 
@@ -956,8 +957,11 @@ def generar(proyecto: Path, salida: Path | None, plantilla_arg: Path | None) -> 
         color = color_de_marca(proyecto)
         if color:
             recolorear(salida, color)
+    # solo los que vienen de la plantilla sin rellenar: un «[…]» que escribe el propio DF («[Acción] → [Paso
+    # destino]») o el hueco de una captura, que ya tiene su aviso, no
     resto = sorted(set(re.findall(r"\[[^\]\n]{3,80}\]", "".join(texto_de(e) for e in T.body.iterchildren())))
-                   & T.ejemplos)
+                   & T.ejemplos - set(re.findall(r"\[[^\]\n]{3,80}\]", texto_md))
+                   - {e for e in T.ejemplos if e.startswith("[Insertar captura")})
     for r in resto[:10]:
         avisos.append(f"queda el texto de ejemplo «{r}» de la plantilla")
     return salida
@@ -974,7 +978,12 @@ def con_salto(p):
     return p
 
 
-def matriz(T, filas):
+def modales(texto):
+    """Los modales que describe el DF («El modal «Nuevo informe» permite…»): en la matriz no llevan «Ver …»."""
+    return {norm(m) for m in re.findall(r'\bmodal\s+[«"“]([^»"”\n]+)[»"”]', texto, re.I)}
+
+
+def matriz(T, filas, modales_df=frozenset()):
     """La matriz de permisos: una columna por rol y, en las filas, los grupos (una fila con solo su nombre: la pantalla
     y, si empieza por «› », una de sus partes, más clara) y las acciones, con «✓» donde está permitida."""
     tbl = copy.deepcopy(T.T["matriz"])
@@ -998,7 +1007,7 @@ def matriz(T, filas):
             b.getparent().remove(b)
     for tr in trs[1:]:
         tbl.remove(tr)
-    sin_ver(filas[1:])
+    sin_ver(filas[1:], modales_df)
     for j, (tc, x) in enumerate(zip(trs[0].findall(qn("w:tc")), cab)):
         poner_celda(tc, x.upper() if j == 0 else x, conservar=True)
     for f in filas[1:]:
@@ -1017,9 +1026,18 @@ def matriz(T, filas):
     return tbl
 
 
-def sin_ver(filas):
+def sin_ver(filas, modales_df=frozenset()):
     """Cada página y cada sección de la matriz lleva su «Ver …»: quién la ve es un permiso más. Un grupo cuya acción
-    se llama como él («› Crear incidencia» → «Crear incidencia») es un modal o una acción, y no lo necesita."""
+    se llama como él («› Crear incidencia» → «Crear incidencia») o que el DF describe como modal («el modal «Nuevo
+    informe»») es un modal o una acción, y no lo necesita."""
+    faltan = faltan_ver(filas, modales_df)
+    if faltan:
+        avisos.append("matriz de permisos: sin «Ver …» en " + ", ".join(f"«{g}»" for g in faltan)
+                      + ": cada página y cada sección lleva quién la ve («Ver la página …», «Ver la sección …»); un modal, no")
+
+
+def faltan_ver(filas, modales_df=frozenset()):
+    """Los grupos de la matriz (filas sin «✓», con o sin «› ») que no tienen su «Ver …» (sin_ver; comprobar.py)."""
     grupos, actual = [], None
     for f in filas:
         nombre = f[0].strip("*").strip()
@@ -1028,10 +1046,8 @@ def sin_ver(filas):
             grupos.append(actual)
         elif actual is not None and nombre:
             actual[1].append(norm(nombre.rstrip("*")))
-    faltan = [g for g, acc in grupos if acc and not any(a.startswith("ver ") for a in acc) and norm(g) not in acc]
-    if faltan:
-        avisos.append("matriz de permisos: sin «Ver …» en " + ", ".join(f"«{g}»" for g in faltan)
-                      + ": cada página y cada sección lleva quién la ve («Ver la página …», «Ver la sección …»); un modal, no")
+    return [g for g, acc in grupos if acc and not any(a.startswith("ver ") for a in acc) and norm(g) not in acc
+            and norm(g) not in modales_df]
 
 
 SIMBOLO = "Segoe UI Symbol"
@@ -1267,10 +1283,14 @@ def crear_plantilla(proyecto: Path) -> int:
 
 
 def main(argv):
-    try:
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    except AttributeError:
-        pass
+    for flujo in (sys.stdout, sys.stderr):   # también los errores (SystemExit), que salen por stderr
+        try:
+            flujo.reconfigure(encoding="utf-8", errors="replace")
+        except AttributeError:
+            pass
+    if any(a in ("-h", "--help") for a in argv):
+        print(__doc__)
+        return 0
     if docx is None:
         print("Falta python-docx: python3 -m pip install python-docx")
         return 2

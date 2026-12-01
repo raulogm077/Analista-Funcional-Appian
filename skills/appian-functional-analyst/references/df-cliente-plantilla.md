@@ -233,6 +233,8 @@ en este orden:
   con lo que se monta sobre ella (el rol, el paso, el icono), sin flechas. La recorta del diagrama `diagrama.py actividades <flujo>.drawio -o analisis/diagramas/actividades --nombre "<Actividad>"…` de
   `appian-diagramas-bpmn`: un `--nombre` por actividad, con su texto exacto en el diagrama (sin nombres recorta todas
   las formas con texto, también las notas; `--pagina` elige la página). Cuando cambia el diagrama, se vuelve a lanzar.
+  El fichero se llama como la actividad en el diagrama, en minúsculas, sin tildes y con guiones («Revisar la solicitud»
+  → `revisar-la-solicitud.png`), no por su ACT: el script lista los que escribe.
   En el Word sale pequeña y a la derecha, sobre la ficha; sin la imagen, la ficha sale sin ella y el script lo avisa.
 
 | Fila | Qué se escribe |
@@ -415,7 +417,8 @@ Las acciones de una tarea, solo quien tiene la tarea del paso en que está la so
     empieza por `\*`, `\*\*`…; tres como mucho: con más, la matriz no se lee y hay que partir la fila (una acción por
     caso) o subir la condición a la frase de arriba;
   - la aclaración dice la condición y, si hace falta, cita la regla común por su nombre; no repite su texto.
-  Si una columna agrupa varios roles, se dice con asterisco.
+  Si una columna agrupa varios roles, se dice con asterisco. Se agrupan solo roles con el mismo «✓» en todas las filas
+  y cuando la matriz no cabe de otro modo (más de 7 u 8 columnas); en la tabla de roles siguen siendo filas distintas.
 
 #### 2.4.2 Notificaciones por correo
 

@@ -298,7 +298,16 @@ def comprobar(skill=None) -> dict:
                 presente, ruta = False, None
         requisitos.append({**r, "presente": presente, "ruta": ruta, **({"nota": nota[0]} if nota else {})})
     return {"python": ".".join(str(v) for v in sys.version_info[:3]), "requisitos": requisitos,
-            "avisos": copias_sueltas()}
+            "avisos": copias_sueltas() + orden_python()}
+
+
+def orden_python() -> list:
+    """En Windows, «python» y «python3» pueden ser los dos el atajo de la Microsoft Store («Python was not found»)
+    aunque Python esté instalado: entonces las órdenes de las skills se lanzan con «py -3»."""
+    if sistema() != "windows" or funciona("python") or funciona("python3") or not shutil.which("py"):
+        return []
+    return ["En este equipo «python» y «python3» no arrancan Python (son el atajo de la Microsoft Store): lanza las "
+            "órdenes de las skills con «py -3» en su lugar."]
 
 
 def falta_imprescindible(datos) -> bool:

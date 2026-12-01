@@ -18,7 +18,7 @@ Sirve para cualquier proceso: perfiles, datos, estados y reglas salen de las fue
 fragmentos de `references/funcional-plantilla.md` y `references/tecnico-plantilla.md` enseñan el formato con un
 caso ficticio; no se copian sus nombres.
 
-`<skill>` es la carpeta de este fichero y `<p>`, la del proyecto. En Windows, `python` en vez de `python3`.
+`<skill>` es la carpeta de este fichero y `<p>`, la del proyecto. En Windows, `python` (o `py -3`, si `python` no arranca) en vez de `python3`.
 
 ## Qué hace y qué no
 
@@ -209,10 +209,12 @@ En los modos evolutivo y de refactorización, los pasos de «Proyecto nuevo» co
 
 Un documento propio, escrito desde las fuentes: no se deriva del funcional, que si existe es una fuente más.
 1. **Crear**: `python3 <skill>/scripts/proyecto.py iniciar <p> --df-cliente --proceso "…"`. Crea `df-cliente.md` y sus
-   dos ficheros aparte; en un proyecto que ya existe, solo añade lo que falta.
+   dos ficheros aparte; en un proyecto que ya existe, solo añade lo que falta. Si solo se pide el DF del cliente,
+   `--sin-funcional`: sin `funcional.md` ni `tecnico.md`.
 2. **Escribir desde cero**: `references/df-cliente-construir.md` §1, con `df-cliente-plantilla.md` para cada sección y
    `requerimientos-pantallas.md` para cada pantalla. El DF solo lleva lo que lee el cliente: las fuentes de cada bloque
-   van en `df-cliente-fuentes.md` y lo que falta, en `df-cliente-pendientes.md`.
+   van en `df-cliente-fuentes.md` y lo que falta, en `df-cliente-pendientes.md`. Antes de entregarlo,
+   `comprobar.py <p> --df-cliente`. Con prototipo, lo hace `appian-prototipos` desde las pantallas de 2.3.
 3. **Cada fuente nueva**: `df-cliente-construir.md` §2. La última decisión del cliente manda, también sobre lo ya
    aceptado, y el informe lo dice en «Cambia lo aceptado». Antes de aplicar, `proyecto.py version <p> --df-cliente
    --fuente FU-nn --que "…"`: copia y sube solo la versión del DF del cliente, que lleva la suya.

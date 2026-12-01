@@ -20,7 +20,9 @@ el logo, el aviso y el pie del correo. Los textos de ejemplo («[…]») y los m
 1. **Catalogar todo** lo que se haya pasado: `leer_fuentes.py <ficheros o carpetas> -o <p>/fuentes/`. Lo que llega por
    el chat también es una fuente (`ingesta-fuentes.md` §1).
 2. **Leer todas las fuentes antes de escribir**, en orden de fecha. Las reuniones posteriores cambian lo anterior: lo
-   que vale es la última decisión. Con muchas fuentes, una nota por fuente (`volumen-grande.md`).
+   que vale es la última decisión. Con muchas fuentes, una nota por fuente, el esqueleto de lo vigente y la redacción
+   repartida (`volumen-grande.md` §1 y §5). Cada cambio de criterio entre reuniones, aunque el DF se escriba de una vez,
+   es una fila de `decisiones.md` (§3): así se sabe por qué el DF no dice lo de la primera reunión.
 3. **Qué da cada fuente:**
 
    | Fuente | Sobre todo para |
@@ -42,9 +44,18 @@ el logo, el aviso y el pie del correo. Los textos de ejemplo («[…]») y los m
 5. **Escribir** `analisis/df-cliente.md` desde `assets/plantillas/df-cliente.md`, apartado a apartado y guardando al
    terminar cada uno, con `df-cliente-plantilla.md` y, en las pantallas, `requerimientos-pantallas.md`. A la vez, la
    fila de cada bloque en `analisis/df-cliente-fuentes.md`, con su estado y sus citas: el DF no lleva ninguna.
-6. **Lo que falta se pregunta**: un dato que las fuentes no dan (un texto literal, quién ve una acción, una cifra) es
-   «pendiente de confirmar» en la frase y una fila en `analisis/df-cliente-pendientes.md`. Un detalle menor se resuelve
-   con la opción más razonable, dicha en el texto.
+6. **Lo que falta se pregunta**: un dato que las fuentes no dan es «pendiente de confirmar» en la frase y una fila en
+   `analisis/df-cliente-pendientes.md`. Se pregunta lo que decide el cliente: quién hace o ve algo, cuándo pasa, una
+   cifra o un plazo, una regla, lo que devuelve otro sistema, un texto que tiene que aprobar (un correo, un aviso legal).
+   Un detalle de presentación (el orden de unas columnas, el texto de un mensaje de error o de una confirmación, un
+   icono, la longitud de un campo que no fija ninguna norma) no se pregunta: se escribe la opción más razonable, dicha
+   en el texto («El título admite hasta 255 caracteres»), y el cliente la cambia al revisar el DF si no le vale. Más de
+   un pendiente por pantalla suele ser señal de detalles preguntados.
+7. **Lo que el equipo propone porque el cliente lo pidió** («el equipo propondrá los textos de los correos») se escribe
+   en el DF como lo demás, con 🔶 en `df-cliente-fuentes.md` («propuesta del equipo») y una sola fila en pendientes para
+   validarlo entero («Validar los textos propuestos de NOT-01 a NOT-13»), no una por bloque.
+8. **Comprobar** antes de entregar: `comprobar.py <p> --df-cliente` (lo citado por su nombre existe, sin IDs internos,
+   «Ver …» en la matriz) y los avisos de `df_cliente_docx.py`.
 
 ## 2. Una fuente nueva
 

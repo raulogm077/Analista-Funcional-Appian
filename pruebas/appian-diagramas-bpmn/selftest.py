@@ -1605,6 +1605,9 @@ def main():
                  {"id": "lejos", "x": 400, "y": 100, "w": 120, "h": 60}]
         check(sorted(o["id"] for o in nav.pegadas(caja, otras)) == ["paso", "rol"],
               "actividades: el recorte lleva lo que se monta sobre la caja (su rol, su paso), no el carril ni lo de al lado")
+        check(nav.escala_que_cabe(2, 3000, 800) == 2 and nav.escala_que_cabe(2, 9206, 1400) * 9230 <= nav.LADO_MAXIMO
+              and nav.escala_que_cabe(2, 30000, 900) < 1,
+              "png: un diagrama muy ancho baja la escala para salir entero (Chrome corta y repite por encima de 16.384 px)")
         svg = tmp / "solicitud-grande.svg"
         run("svg", d, "-o", svg)
         texto_svg = svg.read_text(encoding="utf-8") if svg.exists() else ""

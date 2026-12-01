@@ -9,6 +9,8 @@
                                      del plugin y añade lo que falte de lo anterior
   proyecto.py iniciar  <carpeta> --df-cliente [--proceso "…"]   además, el DF del cliente (analisis/df-cliente.md) y
                                      sus dos ficheros aparte: df-cliente-fuentes.md y df-cliente-pendientes.md
+  proyecto.py iniciar  <carpeta> --df-cliente --sin-funcional
+                                     solo el DF del cliente: sin funcional.md ni tecnico.md
   proyecto.py iniciar  <carpeta> --confiar
                                      además, la deja como de confianza para Claude Code (~/.claude.json), para que las
                                      sesiones en segundo plano (claude --bg) arranquen sin pedirlo; se da una vez, con
@@ -139,6 +141,10 @@ def iniciar(a):
              "tipo": a.tipo or "nuevo", "fecha": datetime.date.today().isoformat()}
     destinos = {"proyecto.md": pm, "funcional.md": raiz / "analisis" / "funcional.md",
                 "tecnico.md": raiz / "analisis" / "tecnico.md", "decisiones.md": raiz / "analisis" / "decisiones.md"}
+    if a.df_cliente and a.sin_funcional:   # solo el DF del cliente: nadie tiene que rellenar los otros dos
+        del destinos["funcional.md"], destinos["tecnico.md"]
+    elif a.sin_funcional:
+        sys.exit("--sin-funcional va con --df-cliente: sin funcional, el proyecto necesita el DF del cliente")
     for plantilla, destino in destinos.items():
         if destino.exists():
             print(f"= {destino} (ya existe, no se toca)")
@@ -272,7 +278,7 @@ def generados(version):
         cuando = re.search(r"^\*\*Cuándo\.\*\* (.+)$", texto, re.M)
         filas.append(f"- [{texto.splitlines()[0].lstrip('# ')}]({COPIA_FLUJOS}/{f.name}): "
                      f"{cuando.group(1).strip() if cuando else '—'}")
-        texto = re.sub(r"(?m)^(\*\*Empieza\.\*\* .*)$", lambda x: f"{x.group(1)}\n**Órdenes.** {iss.ORDENES}", texto, 1)
+        texto = re.sub(r"(?m)^(\*\*Empieza\.\*\* .*)$", lambda x: f"{x.group(1)}\n**Órdenes.** {iss.ORDENES}", texto, count=1)
         copias[f"{COPIA_FLUJOS}/{f.name}"] = marca + texto
     guia = RX_TAREA.sub("", (PLANTILLAS / "agentes.md").read_text(encoding="utf-8"))
     return {GUIA: marca + guia.replace("{ordenes}", iss.ORDENES).replace("{flujos}", "\n".join(filas)), **copias}
@@ -1464,6 +1470,8 @@ def main():
     s.add_argument("--nombre", help="el nombre del proyecto; hace falta solo la primera vez")
     s.add_argument("--cliente"); s.add_argument("--direccion"); s.add_argument("--tipo")
     s.add_argument("--df-cliente", action="store_true", help="crea también el DF del cliente y sus dos ficheros")
+    s.add_argument("--sin-funcional", action="store_true",
+                   help="con --df-cliente, solo el DF del cliente: no crea funcional.md ni tecnico.md")
     s.add_argument("--proceso", help="el nombre del proceso, título del DF del cliente; sin él, el del proyecto")
     s.add_argument("--confiar", action="store_true",
                    help="la deja como de confianza para Claude Code, con el visto bueno de la persona, para que las "

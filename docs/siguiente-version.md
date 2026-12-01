@@ -341,10 +341,6 @@ Se empiezan después de terminar las tareas actuales, por indicación de Raúl d
 
 Lo que salió al ejecutar `docs/plan/2026-10-16-plantilla-df-cliente.md` y no entra en él.
 
-- En un Windows sin `python` ni `python3` (solo el lanzador `py`), las órdenes del SKILL.md y de `CLAUDE.md` no
-  funcionan tal cual: el SKILL.md dice «en Windows, `python`», que tampoco existe ahí.
-- Con Python 3.14, `proyecto.py iniciar` avisa de un `re.sub` con `count` posicional (DeprecationWarning, en
-  `poner_al_dia`).
 - Plantilla del cliente: la Word original que trae el cliente no sirve tal cual (le faltan las piezas que se añadieron
   a la neutra, como el nivel de pantalla o el 2.6), y pasarle a mano a la neutra sus logos de portada y pie y sus
   colores es lento. Valorar una orden que lo haga (`df_cliente_docx.py --marca-de <original.docx>` → `<p>/plantillas/`):
@@ -375,6 +371,19 @@ Lo que salió al ejecutar `docs/plan/2026-10-16-plantilla-df-cliente.md` y no en
   palabras: tipo de fuente, fecha y minuto («reunión técnica con SIGA del 24/11, min 9:20», «correo de SIGA del 26/11»).
   El ID solo va donde lo leen los scripts (comentario de trazabilidad, índices). Lo mismo con los PC-nn y D-nn: si se
   citan, con lo que dicen. Añadirlo a `redaccion.md` (y, si se puede, un aviso de `comprobar.py` para los entregables).
+
+## Del DF del cliente desde cero (prueba del 29 de noviembre de 2026)
+
+Lo que salió de generar un proyecto entero en modo «DF del cliente» con prototipo, desde 24 reuniones, y no entró en el
+arreglo (`evaluaciones.md`, «Plantilla del DF del cliente»). Las notas de la prueba quedan en su proyecto.
+
+- `comprobar.py --df-cliente` no mira aún dos cosas que en la prueba se revisaron a mano: que cada acción descrita en
+  una pantalla de 2.3 tenga su fila en la matriz, y que las pantallas no digan quién ve qué (eso va solo en la matriz).
+  La primera necesita reconocer los botones de la «Lógica General» por su texto («al pulsar "X"»); valorar con un
+  DF real cuántos falsos avisos da antes de convertirla en error. [plugin]
+- Un proceso muy ancho (15 actividades, 6 carriles: 9.200 px) no se lee en una página A4 del Word aunque el PNG salga
+  ya entero y el objeto se abra en grande. La plantilla dice que el flujo no se parte salvo que se pida: valorar que
+  `df_cliente_docx.py` avise por encima de un ancho y proponga los tramos («Actividades ACT-01 a ACT-07»). [plugin]
 
 ## Menores
 

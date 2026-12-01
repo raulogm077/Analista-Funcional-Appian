@@ -1575,6 +1575,20 @@ def pruebas_df_cliente(tmp):
     c, out = pr("copia", sin, "--df-cliente")
     ok("copia --df-cliente sin DF del cliente: error que dice cómo crearlo", c != 0 and "iniciar --df-cliente" in out, out)
 
+    solo = tmp / "Solo DF del cliente"
+    c, out = pr("iniciar", solo, "--nombre", "Solo DF", "--df-cliente", "--sin-funcional")
+    sa = solo / "analisis"
+    ok("iniciar --df-cliente --sin-funcional: el DF del cliente sin funcional.md ni tecnico.md",
+       c == 0 and (sa / "df-cliente.md").is_file() and not (sa / "funcional.md").exists()
+       and not (sa / "tecnico.md").exists() and "DeprecationWarning" not in out, out)
+    c, out = pr("estado", solo)
+    ok("estado sin funcional.md: dice la versión del DF del cliente", c == 0 and "DF del cliente: versión 0.1" in out, out)
+    c, out = corre(S / "comprobar.py", solo)
+    ok("comprobar.py sin funcional.md comprueba el DF del cliente, sin el error del funcional que falta",
+       "DF del cliente:" in out and "existe funcional.md" not in out and "perfiles" not in out, out)
+    c, out = pr("iniciar", tmp / "Sin nada", "--nombre", "X", "--sin-funcional")
+    ok("--sin-funcional sin --df-cliente: error", c != 0 and "--df-cliente" in out, out)
+
 
 def pruebas_df_cliente_word(tmp):
     """df_cliente_docx.py con el proyecto ficticio de datos/df-cliente/: rellena la plantilla neutra con todas las
@@ -1720,6 +1734,21 @@ def pruebas_df_cliente_estilo(tmp):
     aviso_ver = next((l for l in out.splitlines() if "sin «Ver …»" in l), "")
     ok("matriz: avisa de la página sin su «Ver …» y no de la que lo tiene",
        "«Datos maestros»" in aviso_ver and "«Solicitudes»" not in aviso_ver, out)
+    filas_m = [["Pantalla X", "", ""], ["Editar", "✓", ""], ["› Nuevo informe", "", ""], ["Crear informe", "✓", ""],
+               ["› Alta", "", ""], ["Guardar", "✓", ""]]
+    ok("matriz: un grupo que el DF describe como modal (con «» o con comillas) no pide su «Ver …»",
+       dfc_mod.faltan_ver(filas_m, dfc_mod.modales('El modal «Nuevo informe» permite… se abre el modal "Alta".'))
+       == ["Pantalla X"], "")
+    c_h, out_h = corre(S / "df_cliente_docx.py", "--help")
+    ok("df_cliente_docx.py --help enseña la ayuda, no busca un proyecto llamado «--help»",
+       c_h == 0 and "--crear-plantilla" in out_h and "No está" not in out_h, out_h[:300])
+    # comprobar.py --df-cliente: lo citado por su nombre existe y no se ven IDs internos
+    editar(dfc, "\\*Ver solicitudes:", 'Ver la pantalla "Pantalla inventada", la regla común "Regla inventada" y '
+                                       "la regla común 2 (FU-03).\n\n\\*Ver solicitudes:")
+    c_c, out_c = corre(S / "comprobar.py", p, "--df-cliente")
+    ok("comprobar.py --df-cliente: pantalla y regla citadas que no existen, regla por número e ID interno, con error",
+       c_c == 1 and all(x in out_c for x in ('"Pantalla inventada"', '"Regla inventada"', "«regla común 2»", "FU-03 ("))
+       and "Datos maestros" in out_c, out_c)
     ok("sin navegador, los correos salen en texto y lo avisa",
        "sin navegador, los correos salen como maqueta en texto" in out and "Para:" in texto, out)
     sin_svg = p / "sin-svg.docx"

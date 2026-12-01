@@ -212,21 +212,41 @@ _JS_PINTAR = """(xml) => new Promise(ok => {
 })"""
 
 
+# Chrome no captura bien una imagen de más de unos 16.384 px de lado: la corta y repite el principio. Por encima de
+# este límite, el PNG se pinta con menos escala, entero.
+LADO_MAXIMO = 16000
+
+
+def escala_que_cabe(escala, ancho, alto):
+    """La escala del PNG para que ningún lado pase de LADO_MAXIMO píxeles (dos decimales, hacia abajo)."""
+    lado = max(ancho, alto) + 24
+    return escala if lado * escala <= LADO_MAXIMO else int(LADO_MAXIMO / lado * 100) / 100
+
+
 def pintar_pngs(trabajos):
-    """[(xml del modelo, destino, escala)]: el PNG de cada uno, en una sola sesión del navegador."""
+    """[(xml del modelo, destino, escala)]: el PNG de cada uno, en una sola sesión del navegador. Un diagrama muy grande
+    sale con menos escala (escala_que_cabe), para que salga entero."""
     sp = _playwright()
     visor = VIEWER_JS.read_text(encoding="utf-8")
     with sp() as p:
         b = _launch(p)
         try:
             res, paginas = [], {}      # una página por escala, con el visor ya cargado
-            for xml_modelo, destino, escala in trabajos:
+
+            def pintar(xml_modelo, escala):
                 if escala not in paginas:
                     paginas[escala] = _pagina(p, escala=escala, navegador=b)[1]
                     paginas[escala].add_script_tag(content=visor)
                 pg = paginas[escala]
                 pg.evaluate("() => { document.getElementById('out').innerHTML = ''; }")
-                res.append(pg.evaluate(_JS_PINTAR, xml_modelo))
+                return pg, pg.evaluate(_JS_PINTAR, xml_modelo)
+
+            for xml_modelo, destino, escala in trabajos:
+                pg, medida = pintar(xml_modelo, escala)
+                cabe = escala_que_cabe(escala, medida["ancho"], medida["alto"])
+                if cabe != escala:
+                    pg, medida = pintar(xml_modelo, cabe)
+                res.append(medida)
                 pg.locator("#out > div").screenshot(path=str(destino))
             return res
         finally:
