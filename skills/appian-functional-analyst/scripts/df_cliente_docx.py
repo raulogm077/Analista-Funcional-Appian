@@ -979,7 +979,7 @@ def con_salto(p):
 
 
 def modales(texto):
-    """Los modales que describe el DF («El modal «Nuevo informe» permite…»): en la matriz no llevan «Ver …»."""
+    """Los modales que describe el DF («El modal «Nueva solicitud» permite…»): en la matriz no llevan «Ver …»."""
     return {norm(m) for m in re.findall(r'\bmodal\s+[«"“]([^»"”\n]+)[»"”]', texto, re.I)}
 
 
@@ -1028,8 +1028,8 @@ def matriz(T, filas, modales_df=frozenset()):
 
 def sin_ver(filas, modales_df=frozenset()):
     """Cada página y cada sección de la matriz lleva su «Ver …»: quién la ve es un permiso más. Un grupo cuya acción
-    se llama como él («› Crear incidencia» → «Crear incidencia») o que el DF describe como modal («el modal «Nuevo
-    informe»») es un modal o una acción, y no lo necesita."""
+    se llama como él («› Crear incidencia» → «Crear incidencia») o que el DF describe como modal («el modal «Nueva
+    solicitud»») es un modal o una acción, y no lo necesita."""
     faltan = faltan_ver(filas, modales_df)
     if faltan:
         avisos.append("matriz de permisos: sin «Ver …» en " + ", ".join(f"«{g}»" for g in faltan)

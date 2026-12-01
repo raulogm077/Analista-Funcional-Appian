@@ -1734,10 +1734,10 @@ def pruebas_df_cliente_estilo(tmp):
     aviso_ver = next((l for l in out.splitlines() if "sin «Ver …»" in l), "")
     ok("matriz: avisa de la página sin su «Ver …» y no de la que lo tiene",
        "«Datos maestros»" in aviso_ver and "«Solicitudes»" not in aviso_ver, out)
-    filas_m = [["Pantalla X", "", ""], ["Editar", "✓", ""], ["› Nuevo informe", "", ""], ["Crear informe", "✓", ""],
+    filas_m = [["Pantalla X", "", ""], ["Editar", "✓", ""], ["› Alta de espacio", "", ""], ["Guardar espacio", "✓", ""],
                ["› Alta", "", ""], ["Guardar", "✓", ""]]
     ok("matriz: un grupo que el DF describe como modal (con «» o con comillas) no pide su «Ver …»",
-       dfc_mod.faltan_ver(filas_m, dfc_mod.modales('El modal «Nuevo informe» permite… se abre el modal "Alta".'))
+       dfc_mod.faltan_ver(filas_m, dfc_mod.modales('El modal «Alta de espacio» permite… se abre el modal "Alta".'))
        == ["Pantalla X"], "")
     c_h, out_h = corre(S / "df_cliente_docx.py", "--help")
     ok("df_cliente_docx.py --help enseña la ayuda, no busca un proyecto llamado «--help»",
