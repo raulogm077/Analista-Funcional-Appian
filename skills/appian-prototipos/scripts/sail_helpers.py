@@ -16,6 +16,10 @@ del prototipo salvo los parámetros que empiezan por $.
 Bloques (cuándo usar cada uno: references/bloques.md; galería: galerias/bloques/):
   página ........ page_header, breadcrumbs, hero_header, filter_bar, side_nav, content_card, section_card, subsection,
                   action_banner, empty_state, link_all, inline_stats
+  listados ...... search_bar, filter_card + filter_locals (filtros en su tarjeta plegable, editados y aplicados)
+  ficha y tarea . record_header (banda del estado y botones, datos generales y progreso), data_pairs,
+                  collapsible_section + collapsible_locals (secciones desplegables), block_card
+  diálogos ...... form_block (bloque con título, icono y línea); dialog(icon=…) (sello con el icono de la acción)
   datos ......... key_facts, field_summary, kpi, kpi_strip, kpi_sparkline, kpi_progress, two_line, doc_line, milestone,
                   duration, stamp_steps, checklist, leaderboard, user_list
   listas/grids .. grid, gcol, gcol_num, gcol_link, tag, state_map, alert_icons, grid_with_detail, grid_with_selection,
@@ -435,11 +439,14 @@ def clean(o):
 
 
 # ------------------------------------------------------------------ pantallas
-def dialog(sid, title, contents, buttons, req, ref, width="NARROW", openFrom=None, recordType=None, **kw):
+def dialog(sid, title, contents, buttons, req, ref, width="NARROW", openFrom=None, recordType=None, icon=None, **kw):
     """Diálogo P07: formulario de una columna con contentsWidth FULL (ocupa el cuadro). El ancho del cuadro se ajusta al contenido
-    y lo fija la acción de registro (Dialog Width en el record type): width → $dialogWidth (NARROW, MEDIUM, MEDIUM_PLUS, WIDE)."""
+    y lo fija la acción de registro (Dialog Width en el record type): width → $dialogWidth (NARROW, MEDIUM, MEDIUM_PLUS, WIDE).
+    icon: el icono del título, en un sello (a!headerTemplateSimple con stampIcon, como pide la guía de Appian para los
+    diálogos con datos): el de la acción («plus» al crear, «pencil» al editar, «ban» al cancelar). Sin él, el validador avisa."""
+    barra = {"type": "a!headerTemplateSimple", "title": title, "stampIcon": icon, "stampColor": "ACCENT"} if icon else title
     d = {"id": sid, "title": title, "type": "dialog", "pattern": "P07", "req": req, "ref": ref, "$dialogWidth": width,
-         "interface": {"type": "a!formLayout", "titleBar": title, "contentsWidth": "FULL", "contents": contents, "buttons": buttons}}
+         "interface": {"type": "a!formLayout", "titleBar": barra, "contentsWidth": "FULL", "contents": contents, "buttons": buttons}}
     if openFrom: d["openFrom"] = openFrom
     if recordType: d["recordType"] = recordType
     d.update(kw); return d
@@ -494,6 +501,149 @@ def filter_bar(filters, clear=None, **kw):
         colsl.append({"type": "a!columnLayout", "width": "AUTO", "contents": [_rtd([{"type": "a!richTextIcon", "icon": "times", "color": "ACCENT"}, " ", _link("Borrar filtros", saves=[(v, None) for v in clear], style="STRONG")], marginBelow="LESS")]})
     c = {"type": "a!columnsLayout", "alignVertical": "BOTTOM", "marginBelow": "STANDARD", "stackWhen": ["PHONE"], "columns": colsl}
     c.update(kw); return c
+
+
+# ------------------------------------------------------------------ listados: búsqueda y filtros (guía §7.1)
+def search_bar(var, placeholder="Buscar", **kw):
+    """La búsqueda del listado, encima del grid y fuera de los filtros: filtra mientras se escribe (KEYPRESS)."""
+    n = {"type": "a!textField", "label": "Buscar", "labelPosition": "COLLAPSED", "placeholder": placeholder, "value": var,
+         "saveInto": var, "refreshAfter": "KEYPRESS", "marginBelow": "STANDARD"}
+    n.update(kw); return n
+
+
+def filter_locals(pairs, open=False, more=False, open_var="local!verFiltros", more_var="local!masFiltros"):
+    """Las variables de filter_card para «local» de la pantalla: cada filtro, editado y aplicado, con su valor por defecto,
+    y si la tarjeta y «Más filtros» empiezan abiertas. pairs: [(editada, aplicada, por defecto)]."""
+    loc = {open_var: open, more_var: more}
+    for edit, applied, default in pairs:
+        loc[edit] = default
+        loc[applied] = default
+    return loc
+
+
+def _toggle(var):
+    return [(var, "{not(" + var + ")}")]
+
+
+def _chevron(var, color="ACCENT"):
+    return [{"type": "a!richTextIcon", "icon": "chevron-down", "color": color, "showWhen": f"not({var})"},
+            {"type": "a!richTextIcon", "icon": "chevron-up", "color": color, "showWhen": var}]
+
+
+def filter_card(filters, pairs, more=None, open_var="local!verFiltros", more_var="local!masFiltros", title="Filtros", **kw):
+    """Los filtros del listado en su propia tarjeta plegable, encima del grid y fuera de su tarjeta (guía §7.1). Cada filtro
+    edita su variable «editada»; «Aplicar filtros» la copia a la «aplicada», que es la que usa el $filter del grid, y
+    «Limpiar» vuelve las dos al valor por defecto. pairs: [(editada, aplicada, por defecto)], las mismas de filter_locals().
+    more: los filtros menos usados, tras «Más filtros (N)». Hasta 4 filtros por fila."""
+    flt = filters if isinstance(filters, list) else [filters]
+
+    def fila(items, **x):
+        return {"type": "a!columnsLayout", "alignVertical": "BOTTOM", "marginBelow": "STANDARD", "stackWhen": ["PHONE", "TABLET_PORTRAIT"],
+                "columns": [{"type": "a!columnLayout", "contents": [f]} for f in items] + [{"type": "a!columnLayout", "contents": []} for _ in range(4 - len(items))], **x}
+    cuerpo = [fila(flt[i:i + 4]) for i in range(0, len(flt), 4)]
+    if more:
+        mas = more if isinstance(more, list) else [more]
+        cuerpo.append(_rtd([_link(f"Más filtros ({len(mas)})", saves=_toggle(more_var), style="STRONG"), " "] + _chevron(more_var), marginBelow="STANDARD"))
+        cuerpo += [fila(mas[i:i + 4], showWhen=more_var) for i in range(0, len(mas), 4)]
+    cuerpo.append({"type": "a!buttonArrayLayout", "align": "END", "marginBelow": "NONE", "buttons": [
+        tool_button("Limpiar", None, "eraser", saveInto=[{"type": "a!save", "target": t, "value": d} for e, a, d in pairs for t in (e, a)]),
+        {"type": "a!buttonWidget", "label": "Aplicar filtros", "style": "OUTLINE", "color": "ACCENT", "size": "SMALL", "icon": "filter",
+         "saveInto": [{"type": "a!save", "target": a, "value": "{" + e + "}"} for e, a, d in pairs]}]})
+    cabecera = _rtd([{"type": "a!richTextIcon", "icon": "filter", "color": "ACCENT"}, " ",
+                     _link(title, saves=_toggle(open_var), style="STRONG"), " "] + _chevron(open_var, "SECONDARY"), marginBelow="NONE")
+    c = content_card([cabecera, {"type": "a!sectionLayout", "showWhen": open_var, "marginAbove": "STANDARD", "marginBelow": "NONE", "contents": cuerpo}],
+                     marginBelow="STANDARD")
+    c.update(kw); return c
+
+
+# ------------------------------------------------------------------ ficha y tarea de un registro (guía §8.1)
+def data_pairs(pairs, columns=2, **kw):
+    """Datos de solo lectura: la etiqueta en negrita a la izquierda y el valor a la derecha, alineados en columna.
+    pairs: [(etiqueta, valor o componente)]; columns: cuántas parejas por fila."""
+    def valor(v):
+        return _rtd({"type": "a!richTextItem", "text": _dash(v)}, marginBelow="NONE") if isinstance(v, str) else dict(v, marginBelow="NONE")
+    filas = []
+    for i in range(0, len(pairs), columns):
+        grupo = pairs[i:i + columns]
+        filas.append({"type": "a!columnsLayout", "marginBelow": "LESS", "stackWhen": ["PHONE"], "columns": [
+            {"type": "a!columnLayout", "contents": [{"type": "a!sideBySideLayout", "spacing": "STANDARD", "alignVertical": "TOP", "items": [
+                {"type": "a!sideBySideItem", "width": "MINIMIZE", "item": _rtd({"type": "a!richTextItem", "text": f"{lab}:", "style": "STRONG"}, marginBelow="NONE")},
+                {"type": "a!sideBySideItem", "item": valor(val)}]}]} for lab, val in grupo]
+            + [{"type": "a!columnLayout", "contents": []} for _ in range(columns - len(grupo))]})
+    s = {"type": "a!sectionLayout", "marginBelow": "NONE", "contents": filas}
+    s.update(kw); return s
+
+
+def record_header(status, task=None, buttons=None, blocks=None, steps=None, active=None):
+    """La cabecera de la ficha y de la tarea de un registro, la misma en las dos (guía §8.1). Devuelve dos componentes:
+    una banda con la ficha del estado (su color y su icono, como en el listado), la tarea en curso y, a la derecha, los
+    botones de la cabecera (cada uno con su showWhen: solo los ve quien puede usarlos); debajo, una tarjeta con los datos
+    generales de solo lectura en bloques distinguibles (el del registro y el de su entidad asociada) y la línea de
+    progreso a todo el ancho. status: un tag(); task: texto («Tarea: Revisar la solicitud»); blocks:
+    [(título, [(etiqueta, valor)])]; steps y active: los de milestone()."""
+    izq = [status]
+    if task:
+        izq = [{"type": "a!sideBySideLayout", "alignVertical": "MIDDLE", "spacing": "STANDARD", "items": [
+            {"type": "a!sideBySideItem", "width": "MINIMIZE", "item": dict(status, marginBelow="NONE")},
+            {"type": "a!sideBySideItem", "item": _rtd([{"type": "a!richTextIcon", "icon": "tasks", "color": "SECONDARY"}, " ", task], marginBelow="NONE")}]}]
+    banda = [{"type": "a!columnLayout", "contents": izq}]
+    if buttons:
+        banda.append({"type": "a!columnLayout", "width": "AUTO", "contents": [{"type": "a!buttonArrayLayout", "align": "END", "marginBelow": "NONE",
+                                                                                "buttons": buttons if isinstance(buttons, list) else [buttons]}]})
+    out = [content_card([{"type": "a!columnsLayout", "alignVertical": "MIDDLE", "marginBelow": "NONE", "columns": banda}], marginBelow="STANDARD", padding="LESS")]
+    datos = []
+    if blocks:
+        datos.append({"type": "a!columnsLayout", "showDividers": True, "spacing": "SPARSE", "stackWhen": ["PHONE", "TABLET_PORTRAIT"],
+                      "marginBelow": "STANDARD" if steps else "NONE",
+                      "columns": [{"type": "a!columnLayout", "contents": [subsection(t, [data_pairs(p, columns=1)], marginBelow="NONE")]} for t, p in blocks]})
+    if steps:
+        datos.append(milestone(steps, active, marginBelow="NONE"))
+    if datos:
+        out.append(content_card(datos, marginBelow="MORE"))
+    return out
+
+
+def collapsible_locals(open_by_default, others=()):
+    """Las variables de las secciones desplegables para «local»: la abierta al entrar, True; las demás, False."""
+    return {**{v: False for v in others}, open_by_default: True}
+
+
+def collapsible_section(var, title, icon, contents, actions=None, **kw):
+    """Sección desplegable de una ficha o tarea, como las de los BPM de algunos clientes (guía §8.1): el título en el color
+    de la marca, con su icono y el chevron; abierta, la barra decorativa a la izquierda; dentro, el fondo gris de la
+    sección con cada bloque en blanco (block_card); las acciones de la sección («Añadir comentario») en la banda del
+    título, solo con la sección abierta. var: su variable (collapsible_locals dice cuál está abierta al entrar)."""
+    titulo = _rtd([{"type": "a!richTextIcon", "icon": icon, "color": "ACCENT"}, " ", _link(title, saves=_toggle(var), style="STRONG", size="MEDIUM"), " "]
+                  + _chevron(var), marginBelow="NONE")
+    banda = [{"type": "a!columnLayout", "contents": [titulo]}]
+    if actions:
+        banda.append({"type": "a!columnLayout", "width": "AUTO", "contents": [{"type": "a!buttonArrayLayout", "align": "END", "marginBelow": "NONE", "showWhen": var,
+                                                                                "buttons": actions if isinstance(actions, list) else [actions]}]})
+    cuerpo = {"type": "a!cardLayout", "showWhen": var, "style": "STANDARD", "showBorder": False, "padding": "STANDARD", "shape": "SEMI_ROUNDED",
+              "marginAbove": "STANDARD", "contents": contents if isinstance(contents, list) else [contents]}
+    c = {"type": "a!cardLayout", "style": "NONE", "showBorder": False, "showShadow": True, "shape": "SEMI_ROUNDED", "padding": "STANDARD", "marginBelow": "STANDARD",
+         "decorativeBarPosition": "{if(" + var + ", \"START\", \"NONE\")}", "decorativeBarColor": "ACCENT",
+         "contents": [{"type": "a!columnsLayout", "alignVertical": "MIDDLE", "marginBelow": "NONE", "columns": banda}, cuerpo]}
+    c.update(kw); return c
+
+
+def block_card(contents, **kw):
+    """Un bloque en blanco dentro de una sección desplegable: sobre su fondo gris se distingue sin borde (cards anidadas,
+    sin borde la interior: guía §3)."""
+    c = {"type": "a!cardLayout", "style": "NONE", "showBorder": False, "showShadow": False, "shape": "SEMI_ROUNDED", "padding": "STANDARD",
+         "marginBelow": "STANDARD", "contents": contents if isinstance(contents, list) else [contents]}
+    c.update(kw); return c
+
+
+# ------------------------------------------------------------------ formularios y diálogos (guía §9)
+def form_block(title, icon, contents, first=False, **kw):
+    """Un bloque de un formulario o diálogo, distinguible de los campos: título más grande con su icono y una línea que lo
+    separa del bloque anterior (first=True, el primero: sin línea)."""
+    head = ([] if first else [{"type": "a!horizontalLine", "marginAbove": "STANDARD", "marginBelow": "STANDARD"}]) + [
+        _rtd([{"type": "a!richTextIcon", "icon": icon, "color": "ACCENT"}, " ", {"type": "a!richTextItem", "text": title, "size": "MEDIUM", "style": "STRONG"}],
+             marginBelow="STANDARD")]
+    s = {"type": "a!sectionLayout", "marginBelow": "NONE", "contents": head + (contents if isinstance(contents, list) else [contents])}
+    s.update(kw); return s
 
 
 def hero_header(title, subtitle=None, stats=None, buttons=None, level="H1", **kw):
@@ -617,11 +767,11 @@ def document_list(items_expr, search_var=None, name="fv!item.nombre", meta="fv!i
     out = []
     if search_var:
         out.append({"type": "a!textField", "label": "Buscar documentos", "labelPosition": "COLLAPSED", "placeholder": "Buscar por nombre", "value": search_var, "saveInto": search_var, "marginBelow": "STANDARD"})
-    lk = {"type": "a!dynamicLink", **({"$action": action} if action else {})}
-    row = {"type": "a!sectionLayout", "marginBelow": "NONE", "contents": [
+    lk = {"link": {"type": "a!dynamicLink", "$action": action}, "linkStyle": "STANDALONE"} if action else {}   # sin acción, sin enlace
+    row ={"type": "a!sectionLayout", "marginBelow": "NONE", "contents": [
         {"type": "a!sideBySideLayout", "alignVertical": "MIDDLE", "marginBelow": "LESS", "items": [
             {"type": "a!sideBySideItem", "width": "MINIMIZE", "item": _rtd({"type": "a!richTextIcon", "icon": "{%s}" % icon, "size": "LARGE", "color": "ACCENT"})},
-            {"type": "a!sideBySideItem", "item": _rtd([{"type": "a!richTextItem", "text": "{%s}" % name, "style": "STRONG", "link": lk, "linkStyle": "STANDALONE"}, "\n", {"type": "a!richTextItem", "text": "{%s}" % meta, "color": "SECONDARY", "size": "SMALL"}])}]},
+            {"type": "a!sideBySideItem", "item": _rtd([{"type": "a!richTextItem", "text": "{%s}" % name, "style": "STRONG", **lk}, "\n", {"type": "a!richTextItem", "text": "{%s}" % meta, "color": "SECONDARY", "size": "SMALL"}])}]},
         {"type": "a!horizontalLine", "color": "SECONDARY", "marginBelow": "LESS", "showWhen": "not(fv!isLast)"}]}
     f = {"type": "a!forEach", "items": items_expr, "expression": row}
     conds = ([flt] if flt else []) + (["or(a!isNullOrEmpty(%s), search(%s, %s) > 0)" % (search_var, search_var, name)] if search_var else [])

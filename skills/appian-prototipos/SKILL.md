@@ -32,6 +32,7 @@ El prototipo parte de `<p>/analisis/funcional.md`, el diseño funcional que escr
 | El usuario da… | Antes del prototipo |
 |---|---|
 | Un proyecto con `analisis/funcional.md` | Nada: úsalo |
+| Un proyecto con el DF del cliente (`analisis/df-cliente.md`) y sin funcional | Nada: el inventario sale de sus pantallas de 2.3, con `ingesta-requisitos.md` §0.5 (la estructura general de cada registro, los filtros, cada botón y su modal) |
 | Un DF o una ERS del cliente (.pptx, .docx, .pdf) | Analista en **modo «DF ya hecho»** |
 | Transcripciones, correos, notas, diagramas de flujo | Analista en **modo síntesis**, sin el Word salvo que el usuario lo pida |
 | Una aplicación existente que hay que cambiar | Analista en **modo evolutivo** |
@@ -69,10 +70,13 @@ Si no se sabe la empresa o no encuentras nada fiable, pide su guía de marca en 
 - Usuarios, grupos y documentos de ejemplo (`users` con cargo y responsable, `groups`, `documents`) alimentan selectores, navegadores y organigrama (`references/spec-format.md`).
 - `app.appianVersion`: la versión de Appian del entorno, del apartado «0. Entorno» de `analisis/tecnico.md` del proyecto. Si no existe, `26.9` con un `"$assumption"` en `app` y una pregunta abierta para confirmarla. El validador da error si una pantalla usa un componente, un parámetro o un valor más nuevos (`schemas/appian-versions.json`).
 - Parte siempre del patrón de la pantalla: `templates/PNN-*.json` enseña el resultado y `templates/generar_plantillas.py`, el código con los helpers que lo produce. Copia de ahí la pantalla de ese patrón y sustituye sus textos, campos, estados y datos (un dominio genérico de expedientes) por los del proyecto. Hay 12: P01 listado, P02 vista de registro, P03 formulario, P04 asistente, P05 tarea de aprobación, P06 inicio, P07 diálogo, P08 informe, P09 maestro-detalle, P10 portada de módulo, P11 asistente de IA y P12 revisión de datos sugeridos por IA (`templates/patterns.json` dice cuándo usar cada uno). `templates/catalogo-patrones.json` los reúne en una app construible (galería para enseñar al equipo o al cliente); se regenera con `templates/generar_plantillas.py`. `galerias/bloques/` es la galería de bloques (con los patrones de 26.9: calendario, hilo de comentarios y kanban), `galerias/ia/` la de componentes de IA y `galerias/componentes/` la de los 147 componentes de Appian 26.10 (dónde ver cómo se configura cada uno); `galerias/README.md` las describe.
+- **Con más de unas 10 pantallas**, el script se parte desde el principio en módulos de 3–5 pantallas (`p_listados.py`, `p_ficha_<registro>.py`, `comun.py` con los datos y las funciones comunes), y `generar_app.py` solo los une: escrito de una vez, se queda a medias.
 - Datos de ejemplo realistas del dominio del proyecto (el del funcional, nunca el de una plantilla o un ejemplo), 10–20 filas en la entidad principal, todos los estados representados, los casos de los escenarios y los mismos datos en todas las pantallas. Fija `app.today` para que las fechas relativas no cambien entre demos.
 - Cada pantalla lleva en `ref` su ficha PAN y en `req` las historias y el paso que cubre. Lo que el funcional no define va con `$assumption`; las dudas, a `openQuestions`.
 - Define `captures` con los estados que el documento funcional necesita (errores de validación, pasos del asistente, diálogos, vistas de registro).
 - Escribe el JSON con un script Python en `<p>/prototipo/`, no a mano, importando `scripts/sail_helpers.py`. El script no lleva la ruta del kit ni la del proyecto, que cambian de un equipo a otro (si uno ya escrito las lleva, cámbialas al retocarlo): recibe la del kit como argumento y, si falta, dice cómo se lanza (`sys.dont_write_bytecode = True`, para no dejar `__pycache__` en el kit; `sys.path.insert(0, sys.argv[1] if sys.argv[1:] else sys.exit("Uso: python3 generar_app.py <KIT>/scripts"))`; `from sail_helpers import *`), se lanza con `python3 <script> $KIT/scripts` y escribe el `app.json` junto a él (`Path(__file__).parent`). Cada pantalla, en su función y con `# PAN-nn` encima, para encontrarla en un retoque. Con la marca del proyecto, antes de `from sail_helpers import *`, `import sail_helpers; sail_helpers.usar_marca("<id>", sail_helpers.Path(__file__).parent)`: así los helpers usan sus colores. Los helpers ya aplican la guía:
+  - listados: `filter_card` + `filter_locals` (los filtros en su tarjeta plegable, encima del grid) y `search_bar` (la búsqueda, encima del grid);
+  - ficha y tarea con la estructura que da el análisis: `record_header` (banda del estado y botones, datos generales y progreso), `collapsible_section` + `collapsible_locals` (secciones desplegables y la abierta al entrar), `block_card`, `data_pairs`;
   - página: `page_header` (con `crumbs`), `hero_header`, `filter_bar`, `side_nav`, `content_card`, `section_card` (título H2 encima de la card), `subsection`, `action_banner`, `empty_state`, `link_all`, `inline_stats`;
   - datos: `key_facts`, `field_summary`, `kpi` / `kpi_strip`, `kpi_sparkline`, `kpi_progress`, `two_line`, `doc_line`, `milestone`, `duration`, `stamp_steps`, `checklist`, `leaderboard`, `user_list`;
   - listas y grids: `grid`, `gcol`, `gcol_num`, `gcol_link`, `tag` + `state_map` (paleta de estados), `state_chart_colors` (barras con el color de su estado) y `CHART` (colores de series en orden, todos con 3:1 sobre blanco), `alert_icons`, `grid_with_detail`, `grid_with_selection`, `drilldown` + `drill_link`, `chart_link`, `chart_table` (gráfico ↔ tabla, obligatorio en todo gráfico), `more_less`, `document_list`, `comments`, `dual_picklist`, `dynamic_inputs`;
@@ -81,7 +85,7 @@ Si no se sabe la empresa o no encuentras nada fiable, pide su guía de marca en 
   - botones: `primary` (uno por pantalla), `secondary`, `danger` (GHOST rojo con confirmación obligatoria, solo para pérdida real de datos), `tool_button`, `bl`;
   - formularios: `txt`, `par`, `date`, `dd`, `upload`, `choice_cards`, `cols`, `subsection_with_link` (revisión con «Editar»);
   - IA: `ai_agent_chat`, `ai_side_pane` + `ai_toggle` + `ai_data_chat`, `ai_records_chat`, `ai_doc_chat` + `ai_answer` + `ai_citation`, `ai_review_grid` + `ai_review_validation`, `match_quality`, `ai_notice`, `ai_feedback` (con `AI_MAPS` en `maps`);
-  - diálogos P07: `dialog` (formulario a FULL; el ancho del cuadro, en `$dialogWidth`);
+  - diálogos P07: `dialog` (formulario a FULL; el ancho del cuadro, en `$dialogWidth`; `icon=`, el icono de su acción en el título) y `form_block` (bloques con título, icono y línea);
   - visibilidad por perfil: `por_perfil` (`$note` con la capa de seguridad de Appian que lo aplica).
 
   Los `generar_app.py` de `galerias/` los usan en pantallas completas; `references/bloques.md` dice cuándo usar cada bloque.
@@ -153,7 +157,9 @@ Lo que no sepas con certeza de Appian se consulta en el MCP de documentación `a
 
 ## Reglas que no se negocian
 - Solo funciones y parámetros SAIL reales; lo exclusivo del prototipo empieza por `$`. Nada de CSS, HTML ni componentes inventados.
-- La guía de diseño manda: un solo botón SOLID por pantalla, cards blancas con sombra sobre fondo gris, títulos de sección encima de la card, ≤7 columnas por grid, áreas 1:N en vistas (no en secciones plegables) y la paleta de estados común.
+- La guía de diseño manda: un solo botón SOLID por pantalla, cards blancas con sombra sobre fondo gris, títulos de sección encima de la card, ≤7 columnas por grid, áreas 1:N en vistas (no en secciones plegables, salvo que el análisis las pida así: guía §8.1) y la paleta de estados común.
+- **Todo botón y enlace hace algo** en el prototipo: abre su diálogo o pantalla, cambia algo o va desactivado con su motivo en un `$note` (guía §5). Un botón que no responde parece roto en la demo.
+- La estructura del registro que da el análisis (cabecera, secciones y la abierta al entrar) se reproduce tal cual (guía §8.1).
 - Un patrón por pantalla; si ninguno encaja, usa el más cercano y avisa al usuario en vez de crear un layout nuevo.
 - No inventar requisitos, campos ni estados. Supuestos siempre visibles (`$assumption`).
 - Personas y datos ficticios; nunca datos personales reales.

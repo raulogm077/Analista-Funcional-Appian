@@ -54,10 +54,10 @@ La ficha no dice cómo se compone la pantalla. Eso sale de las historias y de §
 - **Listados con más de 7 columnas**: consolida en celdas de dos líneas (`two_line`: código + título,
   tipología + sede, paso + fase) sin perder ningún dato. Si aun así sobran, propón llevarlas a la
   ficha con un `$assumption` y una pregunta abierta; no las quites sin decirlo.
-- **Filtros**: hasta 4 `userFilters` en la barra del grid, más el buscador. Los filtros predefinidos de uso
-  diario («mis informes», «con alertas») → vistas guardadas con `a!tabLayout` y el recuento en la
-  etiqueta. Los de página que afectan a varios bloques (informes) → barra de filtros en una card. Nunca una
-  card-formulario de 8 desplegables encima del grid. Valor por defecto → `local` inicial.
+- **Filtros**: en su tarjeta plegable encima del grid (`filter_card`, guía §7.1) y la búsqueda encima del grid
+  (`search_bar`). Valor por defecto → `filter_locals`. Los filtros predefinidos de uso diario («mis informes», «con
+  alertas») → además, vistas guardadas con `a!tabLayout` y el recuento en la etiqueta. Los de página que afectan a
+  varios bloques (informes) → `filter_bar`.
 - **Ordenación**: `initialSorts` del `a!gridField` y `sortField` en las columnas ordenables.
 
 ### 0.2 Paso `ACT-nn` con pantalla → tarea
@@ -95,6 +95,32 @@ El comentario de trazabilidad de cada ficha o fila (`<!-- ✅ FU-03 00:14:32 -->
 - ❓ → no se inventa: hueco mínimo con `$assumption`. Su PC ya está en `openQuestions`.
 - «(pendiente: PC-04)» dentro de una frase → lo mismo, solo para esa parte.
 - Tachado (`**~~HU-11~~ — …** Anulada por D-02`) → no se construye. Un criterio tachado no se comprueba.
+
+## 0.5 Desde el DF del cliente
+
+Si el proyecto lleva el DF del cliente (`analisis/df-cliente.md`, de `appian-functional-analyst`) y no el funcional, el
+inventario sale de él. Se lee por apartados, sin cargarlo entero: el índice de `#####` de 2.3, y de cada pantalla, su
+bloque.
+
+| En el DF del cliente | En la spec |
+|---|---|
+| Portada (`Versión: 0.3`) | `app.source` («analisis/df-cliente.md v0.3») |
+| 1.2 Alcance | Qué entra en el prototipo; lo de «Fuera del alcance» no se prototipa |
+| 2.2 Actividades `ACT-nn` | `requirements` con su ID y su nombre; `req` de la pantalla donde se hace. Sus acciones, con el nombre exacto, en los botones; el estado al que llevan, en el aviso al volver |
+| 2.3 `##### <Registro> – Estructura general` | La ficha y la tarea del registro con esa estructura (guía §8.1): `record_header` con la cabecera que describe; las secciones en su orden, desplegables (`collapsible_section`) o pestañas según diga; **la abierta al entrar**, la que dice (`collapsible_locals`), en la ficha y en la tarea; el aspecto en un estado final |
+| 2.3 `##### <pantalla>` | Una pantalla, sección o diálogo por cada una, con `ref` = el nombre exacto de la pantalla (no hay PAN). Un modal → `dialog(…, icon=…)` |
+| «Lógica General» de una pantalla | Lo que se ve y lo que hace cada botón: **cada botón que describe abre lo que dice** (su modal, su pantalla); si lo que abre no se prototipa, el botón va desactivado con un `$note` (guía §5) |
+| «Búsqueda y Filtros» | `search_bar` y `filter_card` con los filtros en su orden, sus valores por defecto y «Más filtros» para los que el DF deja fuera de la barra |
+| «Ordenación» | `initialSorts` |
+| «Reglas de Validación» | `required`, `requiredMessage` y `$validations` con el texto literal |
+| «Ejemplo ilustrativo» con «Caso N» | Un `captures` por caso, con `name` = el nombre del fichero que enlaza el DF (`../prototipo/capturas/<name>.png`): así la imagen del DF es la captura, sin tocar el DF |
+| 2.4.1 Matriz de permisos | `por_perfil` en lo que no ven todos; `users` y `groups` con un rol por columna |
+| 2.4.2 Correos | El `$note` del botón que los dispara |
+| «pendiente de confirmar» y `df-cliente-pendientes.md` | `$assumption` con la opción elegida y `openQuestions` con su PC |
+
+**Alcance**: todas las pantallas, secciones y modales de 2.3. Un modal que solo confirma (un texto y «Aceptar») es la
+confirmación del botón (`confirmHeader`, `confirmMessage`), no una pantalla. Lo que se deja fuera se dice en el
+checkpoint y en la trazabilidad (`outOfScope` del requisito), con el motivo; nunca en silencio.
 
 ## 1. Asignar patrón a cada pantalla
 

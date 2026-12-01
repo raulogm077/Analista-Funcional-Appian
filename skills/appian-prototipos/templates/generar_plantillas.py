@@ -68,9 +68,16 @@ def screen(sid, title, stype, pattern, req, interface, note, **kw):
 
 
 # ------------------------------------------------------------------ P01 Listado
+P01_PARES = [("local!fEstadoE", "local!fEstado", ["Borrador", "En tramitación", "Pendiente de aprobación"]),   # por defecto, los que siguen vivos
+             ("local!fTipoE", "local!fTipo", []), ("local!fUnidadE", "local!fUnidad", []), ("local!fRespE", "local!fResp", [])]
+P01_FILTRO = ("and(or(a!isNullOrEmpty(local!q), search(local!q, fv!row.codigo) > 0, search(local!q, fv!row.titulo) > 0), "
+              + ", ".join(f"or(a!isNullOrEmpty({a}), contains({a}, fv!row.{c}))" for (e, a, d), c in zip(P01_PARES, ("estado", "tipo", "unidad", "responsable"))) + ")")
+multi = lambda label, opts, var: {"type": "a!multipleDropdownField", "label": label, "placeholder": "Todos", "choiceLabels": opts, "choiceValues": opts, "value": var, "saveInto": var}
 p01 = screen("listado", "Expedientes", "page", "P01", ["RF-LIST"], {"type": "a!headerContentLayout", "backgroundColor": BG, "contents": [
     page_header("Expedientes", "Todos los expedientes de su unidad", [primary("Nuevo expediente", NUEVO, "plus")]),
-    content_card([grid(f"recordType!{RT}", None, [
+    filter_card([multi("Estado", FASES, "local!fEstadoE"), multi("Tipo", TIPOS, "local!fTipoE"), multi("Unidad", UNIDADES, "local!fUnidadE")], P01_PARES,
+                more=[multi("Responsable", sorted({r["responsable"] for r in ROWS}), "local!fRespE")]),
+    content_card([search_bar("local!q", "Buscar por código o título"), grid(f"recordType!{RT}", P01_FILTRO, [
         gcol("Expediente", two_line("{fv!row.codigo}", "{fv!row.titulo}", {"type": "a!recordLink", "recordType": f"recordType!{RT}", "identifier": "{fv!row.id}"}), sortField=F("codigo"), width="4X"),
         gcol("Tipo", "{fv!row.tipo}", sortField=F("tipo"), width="2X"),
         gcol("Unidad", "{fv!row.unidad}", sortField=F("unidad"), width="NARROW"),
@@ -78,13 +85,14 @@ p01 = screen("listado", "Expedientes", "page", "P01", ["RF-LIST"], {"type": "a!h
         gcol_num("Importe", "{fv!row.importe|eur|dash}", sortField=F("importe"), width="2X"),
         gcol("Alta", "{fv!row.fechaAlta|date}", sortField=F("fechaAlta"), width="NARROW"),
         gcol("Estado", tag("fv!row.estado", "estadoColorGrid"), sortField=F("estado"), width="NARROW_PLUS"),
-    ], "No hay expedientes que cumplan los filtros", page_size=25, showSearchBox=True, showExportButton=True,
-        userFilters=[f"recordType!{RT}.filters.estado", f"recordType!{RT}.filters.tipo", f"recordType!{RT}.filters.unidad"],
+    ], "No hay expedientes que cumplan los filtros", page_size=25, showExportButton=True,
         initialSorts=[{"type": "a!sortInfo", "field": F("fechaAlta"), "ascending": False}])]),
-]}, "P01: cabecera con la acción principal + grid en una card: ≤7 columnas consolidadas (código + título en la 1.ª, enlace a la ficha), cifras a la derecha, "
-    "estado como tag (en grids solo atención y negativo llevan color), filtros de usuario y búsqueda. Con asistente de datos: ai_side_pane (references/bloques.md). "
-    "Página del site: si basta con buscar, filtrar y abrir la ficha, en Appian es una página de tipo Record List (la lista configurada en el record type, "
-    "con sus filtros, búsqueda, exportación y acciones de lista), no una interfaz (BP 09 §1.3); el prototipo la pinta igual y app.json no declara el tipo de página.")
+]}, "P01: cabecera con la acción principal; los filtros, en su propia tarjeta plegable encima (filter_card: editados y aplicados, "
+    "«Aplicar filtros» y «Limpiar», valor por defecto y «Más filtros»); la búsqueda, encima del grid (search_bar); el grid en su card: ≤7 columnas "
+    "consolidadas (código + título en la 1.ª, enlace a la ficha), cifras a la derecha, estado como tag (en grids solo atención y negativo llevan color). "
+    "Con asistente de datos: ai_side_pane (references/bloques.md). En Appian: una interfaz con variables locales para los filtros; si basta con buscar y "
+    "hasta 4 filtros sin valor por defecto, una página de tipo Record List con sus filtros de usuario (BP 09 §1.3).",
+    local={"local!q": None, **filter_locals(P01_PARES)})
 
 # ------------------------------------------------------------------ P03 Formulario de una página
 p03 = screen("formulario", "Nuevo expediente (una página)", "form", "P03", ["RF-ALTA"], {
@@ -166,7 +174,7 @@ p07 = dialog("dialogo", "Editar expediente {rv!record.codigo}", [
     txt("Título", "local!titulo", required=True, characterLimit=200),
     cols(dd("Tipo", TIPOS, "local!tipo", required=True), dd("Unidad", UNIDADES, "local!unidad", required=True)),
     par("Descripción", "local!descripcion", height="SHORT"),
-], bl(primary("Guardar", {"close": True}, submit=True)), ["RF-EDIT"], None, openFrom="registro", recordType=RT,
+], bl(primary("Guardar", {"close": True}, submit=True)), ["RF-EDIT"], None, openFrom="registro", recordType=RT, icon="pencil",
     local={"local!titulo": "{rv!record.titulo}", "local!tipo": "{rv!record.tipo}", "local!unidad": "{rv!record.unidad}", "local!descripcion": "{rv!record.descripcion}"})
 p07.pop("ref")
 p07["$note"] = ("P07: acción corta de registro en diálogo: solo los campos de la acción, en una columna; formulario a contentsWidth FULL y el ancho del cuadro "
@@ -256,7 +264,7 @@ p11 = screen("ia", "Asistente del expediente", "page", "P11", ["RF-FICHA"], {"ty
              empty_state("magic", "Aún no hay borrador", "Pida al asistente que redacte el informe de un expediente", showWhen="a!isNullOrEmpty(local!borrador)"),
              content_card([ai_notice("Borrador generado con IA: revíselo antes de guardarlo"), ro("Expediente", "{local!borrador.expediente}"), par("Informe", "local!borrador.texto", height="MEDIUM"),
                            ai_feedback("local!valoracion", marginBelow="STANDARD"),
-                           {"type": "a!buttonArrayLayout", "align": "END", "marginBelow": "NONE", "buttons": [secondary("Descartar", {"set": {"local!borrador": None}}), primary("Guardar informe")]}],
+                           {"type": "a!buttonArrayLayout", "align": "END", "marginBelow": "NONE", "buttons": [secondary("Descartar", {"set": {"local!borrador": None}}), primary("Guardar informe", {"set": {"local!borrador": None}})]}],
                           showWhen="a!isNotNullOrEmpty(local!borrador)")]}],
          widths=["AUTO", "MEDIUM_PLUS"]),
 ]}, "P11: solo si el análisis pide IA (si no, propuesta con $assumption). Chat del agente en una card sin relleno y, al lado, lo que propone en campos editables "

@@ -592,11 +592,7 @@
                    {
                     "type": "a!richTextItem",
                     "text": "{fv!item.nombre}",
-                    "style": "STRONG",
-                    "link": {
-                     "type": "a!dynamicLink"
-                    },
-                    "linkStyle": "STANDALONE"
+                    "style": "STRONG"
                    },
                    "\n",
                    {

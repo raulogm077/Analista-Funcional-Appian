@@ -264,7 +264,12 @@
               "type": "a!buttonWidget",
               "label": "Guardar informe",
               "style": "SOLID",
-              "color": "ACCENT"
+              "color": "ACCENT",
+              "$action": {
+               "set": {
+                "local!borrador": null
+               }
+              }
              }
             ]
            }

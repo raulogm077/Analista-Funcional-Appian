@@ -12,7 +12,8 @@ Uso:
 - Escribe capturas/indice.md: cada figura con su pie, su ficha PAN (el 'ref' de la pantalla) y la línea que la enlaza
   en esa ficha de analisis/funcional.md (ruta relativa desde analisis/, con el prototipo en <proyecto>/prototipo/). Con
   -o en <proyecto>/prototipo/capturas/ pone además esa línea bajo el título de la ficha, si no estaba (enlazar).
-- --solo: solo las capturas de esas pantallas o vistas (el código de su 'ref', como PAN-02, o su id), separadas por
+- --solo: solo las capturas de esas pantallas o vistas (el código de su 'ref', como PAN-02, su id o el nombre de la
+  captura, como b1-listado-de-informes), separadas por
   comas; el indice.md que ya hay se fusiona: se sustituyen solo las filas con el mismo «Fichero» y se añaden las nuevas.
   Si alguna no es de ninguna captura, sale con 1 sin capturar nada.
 - Informa de errores de JavaScript de la página (si hay alguno, sale con código 1).
@@ -35,12 +36,13 @@ def ref_de(texto):
 def elegir(caps, byid, solo):
     """(las capturas de `solo`, los de `solo` que no son de ninguna): una captura se elige por el id de su pantalla, el de
     su vista o el código del ref de la ficha que enseña: el de su vista si tiene uno propio (es otra PAN) y, si no, el de
-    su pantalla. Así PAN-02 no elige una vista de su pantalla que es PAN-03."""
+    su pantalla. Así PAN-02 no elige una vista de su pantalla que es PAN-03. También por su nombre (el fichero que
+    enlaza el DF del cliente, que no tiene PAN)."""
     elegidas, usados = [], set()
     for c in caps:
         s = byid.get(c["screen"], {})
         v = next((x for x in s.get("views") or [] if x.get("id") == c.get("view")), None)
-        claves = {c["screen"], c.get("view"), ref_de((v or {}).get("ref") or s.get("ref"))} & set(solo)
+        claves = {c["screen"], c.get("view"), c.get("name"), ref_de((v or {}).get("ref") or s.get("ref"))} & set(solo)
         if claves:
             elegidas.append(c)
             usados |= claves
@@ -91,7 +93,7 @@ def main():
     ap.add_argument("--height", type=int, default=900)
     ap.add_argument("--viewport", action="store_true", help="capturar solo el área visible (por defecto: página completa)")
     ap.add_argument("--solo", help="solo las capturas de estas pantallas o vistas: el código de su ref (PAN-02) o su id, separados "
-                                   "por comas; el indice.md que ya hay se fusiona (se sustituyen las filas del mismo fichero)")
+                                   "por comas, o el nombre de la captura; el indice.md que ya hay se fusiona (se sustituyen las filas del mismo fichero)")
     a = ap.parse_args()
     utf8_stdio()
 

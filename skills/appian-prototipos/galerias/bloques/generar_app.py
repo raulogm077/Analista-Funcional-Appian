@@ -204,10 +204,42 @@ p6 = page("patrones269", "Patrones 26.9", "Calendario, hilo de comentarios y tab
 ], local={"local!eventos": eventos, "local!dia": "2026-09-24", "local!mes": 1, "local!tareasK": tareas_k, "local!comentarios": hilo,
           "local!nuevoComentario": None, "local!respondiendoA": None, "local!respuesta": None})
 
-pages = [p1, p2, p3, p4, p5, p6]
+# ------------------------------------------------------------------ 7. Listado con filtros y ficha de un registro
+PARES = [("local!fEstadoE", "local!fEstado", ["Pendiente", "En curso"]), ("local!fSedeE", "local!fSede7", []), ("local!fAreaE", "local!fArea7", [])]
+multi7 = lambda label, opts, var: {"type": "a!multipleDropdownField", "label": label, "placeholder": "Todos", "choiceLabels": opts, "choiceValues": opts, "value": var, "saveInto": var}
+FT7 = ("and(or(a!isNullOrEmpty(local!q7), search(local!q7, fv!row.codigo) > 0, search(local!q7, fv!row.titulo) > 0), "
+       "or(a!isNullOrEmpty(local!fEstado), contains(local!fEstado, fv!row.estado)), or(a!isNullOrEmpty(local!fSede7), contains(local!fSede7, fv!row.sede)), "
+       "or(a!isNullOrEmpty(local!fArea7), contains(local!fArea7, fv!row.area)))")
+p7 = page("ficha", "Listado y ficha", "Los filtros en su tarjeta, la cabecera de un registro y sus secciones desplegables", [
+    demo("filter_card · filter_locals · search_bar", "Filtros del listado en su propia tarjeta plegable, encima del grid: se editan y se aplican con «Aplicar filtros»; «Limpiar» vuelve al valor por defecto (aquí, solo las abiertas). Los menos usados, tras «Más filtros». La búsqueda, encima del grid, filtra al escribir.",
+         [filter_card([multi7("Estado", ["Pendiente", "En curso", "Cerrada"], "local!fEstadoE"), multi7("Sede", SEDES, "local!fSedeE")], PARES,
+                      more=[multi7("Área", AREAS[:4], "local!fAreaE")]),
+          content_card([search_bar("local!q7", "Buscar por código o título"),
+                        grid("recordType!INC Incidencia", FT7, [gcol("Incidencia", two_line("{fv!row.codigo}", "{fv!row.titulo}"), width="4X"), gcol("Sede", "{fv!row.sede}", width="NARROW"),
+                                                                 gcol("Área", "{fv!row.area}", width="2X"), gcol("Estado", tag("fv!row.estado", "estadoGrid"), width="NARROW_PLUS")],
+                             "No hay incidencias que cumplan los filtros", page_size=5)])], card=False),
+    demo("record_header", "La cabecera de la ficha y de la tarea, la misma en las dos: la banda con el estado, la tarea en curso y los botones de la cabecera; debajo, los datos generales en dos bloques (el registro y su entidad asociada) y la línea de progreso.",
+         record_header(tag("\"En curso\"", "estado"), task="Tarea: Reparar la avería (Equipo de cubiertas)",
+                       buttons=[secondary("Cancelar incidencia", {"set": {"local!cancelada": True}}, "ban")],
+                       blocks=[("Incidencia", [("Código", "INC-2026-0412"), ("Prioridad", "Alta"), ("Sede", "NOR")]),
+                               ("Contrato de mantenimiento", [("Expediente", "EXP-2026-0003"), ("Empresa", "Clima Norte S.L."), ("Vigencia", "31/12/2027")])],
+                       steps=["Registrada", "En análisis", "En reparación", "Finalizada"], active=3), card=False),
+    demo("collapsible_section · collapsible_locals · block_card · data_pairs", "Secciones desplegables de una ficha, cuando el cliente ya las usa en sus BPM. La que está abierta al entrar la dice el DF (collapsible_locals); las acciones de la sección, en su banda, solo con ella abierta.",
+         [collapsible_section("local!secDatos", "Información básica", "info-circle", [
+              block_card([data_pairs([("Título", "Fuga de agua en el falso techo"), ("Área", "Mantenimiento"), ("Detectada", "21/09/2026"), ("Notificada por", "Rocío Sánchez Vidal")])])],
+              actions=[tool_button("Editar", {"set": {"local!editando": True}}, "pencil")]),
+          collapsible_section("local!secDocs", "Documentación", "file-text-o", [block_card([document_list("local!docs7")])],
+                              actions=[tool_button("Adjuntar", {"set": {"local!adjuntando": True}}, "paperclip")])], card=False),
+    demo("form_block · dialog(icon=…)", "Bloques de un formulario o diálogo con su título, su icono y una línea que los separa; el diálogo lleva el icono de su acción en un sello.",
+         [form_block("Datos de la incidencia", "info-circle", [txt("Título", "local!t7")], first=True),
+          form_block("Ubicación", "map-marker", [cols(dd("Sede", SEDES, "local!s7"), txt("Planta", "local!pl7"))])]),
+], local={"local!q7": None, **filter_locals(PARES), **collapsible_locals("local!secDatos", ["local!secDocs"]), "local!docs7": docs,
+          "local!cancelada": False, "local!editando": False, "local!adjuntando": False, "local!t7": None, "local!s7": None, "local!pl7": None})
+
+pages = [p1, p2, p3, p4, p5, p6, p7]
 spec = {"app": {"name": "Bloques del kit", "language": "es", "today": "2026-09-24", "appianVersion": "26.9", "source": "Galería de bloques de scripts/sail_helpers.py (datos ficticios)"},
         "site": {"displayName": "Bloques del kit", "home": "cabeceras", "user": {"name": "Lucía Fernández Gil"},
-                 "pages": [{"title": t, "icon": ic, "screen": p["id"]} for p, t, ic in zip(pages, ["Cabeceras", "Datos", "Listas", "Cards", "IA", "Patrones 26.9"], ["header", "tachometer", "table", "th-large", "magic", "calendar"])]},
+                 "pages": [{"title": t, "icon": ic, "screen": p["id"]} for p, t, ic in zip(pages, ["Cabeceras", "Datos", "Listas", "Cards", "IA", "Patrones 26.9", "Listado y ficha"], ["header", "tachometer", "table", "th-large", "magic", "calendar", "id-card-o"])]},
         "requirements": [{"id": "B1", "title": "Catálogo de bloques de interfaz"}],
         "maps": {"estado": ESTADO, "estadoGrid": ESTADO_G, **AI_MAPS, **event_maps(), **ATTACH_MAPS},
         "data": {"incidencias": {"recordType": "INC Incidencia", "rows": rows}},

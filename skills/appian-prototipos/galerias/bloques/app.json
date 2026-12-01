@@ -42,6 +42,11 @@
     "title": "Patrones 26.9",
     "icon": "calendar",
     "screen": "patrones269"
+   },
+   {
+    "title": "Listado y ficha",
+    "icon": "id-card-o",
+    "screen": "ficha"
    }
   ]
  },
@@ -4190,11 +4195,7 @@
                        {
                         "type": "a!richTextItem",
                         "text": "{fv!item.nombre}",
-                        "style": "STRONG",
-                        "link": {
-                         "type": "a!dynamicLink"
-                        },
-                        "linkStyle": "STANDALONE"
+                        "style": "STRONG"
                        },
                        "\n",
                        {
@@ -14998,6 +14999,1654 @@
      }
     ]
    }
+  },
+  {
+   "id": "ficha",
+   "title": "Listado y ficha",
+   "type": "page",
+   "pattern": "P06",
+   "req": [
+    "B1"
+   ],
+   "local": {
+    "local!q7": null,
+    "local!verFiltros": false,
+    "local!masFiltros": false,
+    "local!fEstadoE": [
+     "Pendiente",
+     "En curso"
+    ],
+    "local!fEstado": [
+     "Pendiente",
+     "En curso"
+    ],
+    "local!fSedeE": [],
+    "local!fSede7": [],
+    "local!fAreaE": [],
+    "local!fArea7": [],
+    "local!secDocs": false,
+    "local!secDatos": true,
+    "local!docs7": [
+     {
+      "id": 1,
+      "nombre": "Parte_de_trabajo_PT-118.pdf",
+      "meta": "PDF · 240 KB · Rocío Sánchez · 22/09/2026",
+      "icono": "file-pdf-o"
+     },
+     {
+      "id": 2,
+      "nombre": "Fotografias_falso_techo.zip",
+      "meta": "ZIP · 8,1 MB · Pablo Martín · 21/09/2026",
+      "icono": "file-archive-o"
+     },
+     {
+      "id": 3,
+      "nombre": "Presupuesto_reparacion.xlsx",
+      "meta": "Excel · 36 KB · Clima Sur S.L. · 20/09/2026",
+      "icono": "file-excel-o"
+     },
+     {
+      "id": 4,
+      "nombre": "Informe_inspeccion_cubiertas.docx",
+      "meta": "Word · 118 KB · Lucía Fernández · 19/09/2026",
+      "icono": "file-word-o"
+     }
+    ],
+    "local!cancelada": false,
+    "local!editando": false,
+    "local!adjuntando": false,
+    "local!t7": null,
+    "local!s7": null,
+    "local!pl7": null
+   },
+   "interface": {
+    "type": "a!headerContentLayout",
+    "backgroundColor": "TRANSPARENT",
+    "contents": [
+     {
+      "type": "a!columnsLayout",
+      "alignVertical": "MIDDLE",
+      "marginBelow": "MORE",
+      "columns": [
+       {
+        "type": "a!columnLayout",
+        "contents": [
+         {
+          "type": "a!headingField",
+          "text": "Listado y ficha",
+          "size": "LARGE",
+          "headingTag": "H1",
+          "marginBelow": "EVEN_LESS"
+         },
+         {
+          "type": "a!richTextDisplayField",
+          "labelPosition": "COLLAPSED",
+          "value": [
+           {
+            "type": "a!richTextItem",
+            "text": "Los filtros en su tarjeta, la cabecera de un registro y sus secciones desplegables",
+            "color": "SECONDARY"
+           }
+          ],
+          "marginBelow": "NONE"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "a!sectionLayout",
+      "marginBelow": "EVEN_MORE",
+      "contents": [
+       {
+        "type": "a!headingField",
+        "text": "filter_card · filter_locals · search_bar",
+        "size": "MEDIUM",
+        "headingTag": "H2",
+        "marginBelow": "EVEN_LESS"
+       },
+       {
+        "type": "a!richTextDisplayField",
+        "labelPosition": "COLLAPSED",
+        "marginBelow": "STANDARD",
+        "value": [
+         {
+          "type": "a!richTextItem",
+          "text": "Filtros del listado en su propia tarjeta plegable, encima del grid: se editan y se aplican con «Aplicar filtros»; «Limpiar» vuelve al valor por defecto (aquí, solo las abiertas). Los menos usados, tras «Más filtros». La búsqueda, encima del grid, filtra al escribir.",
+          "color": "SECONDARY"
+         }
+        ]
+       },
+       {
+        "type": "a!cardLayout",
+        "style": "NONE",
+        "showBorder": false,
+        "showShadow": true,
+        "shape": "SEMI_ROUNDED",
+        "padding": "STANDARD",
+        "contents": [
+         {
+          "type": "a!richTextDisplayField",
+          "labelPosition": "COLLAPSED",
+          "value": [
+           {
+            "type": "a!richTextIcon",
+            "icon": "filter",
+            "color": "ACCENT"
+           },
+           " ",
+           {
+            "type": "a!richTextItem",
+            "text": "Filtros",
+            "link": {
+             "type": "a!dynamicLink",
+             "saveInto": [
+              {
+               "type": "a!save",
+               "target": "local!verFiltros",
+               "value": "{not(local!verFiltros)}"
+              }
+             ]
+            },
+            "linkStyle": "STANDALONE",
+            "style": "STRONG"
+           },
+           " ",
+           {
+            "type": "a!richTextIcon",
+            "icon": "chevron-down",
+            "color": "SECONDARY",
+            "showWhen": "not(local!verFiltros)"
+           },
+           {
+            "type": "a!richTextIcon",
+            "icon": "chevron-up",
+            "color": "SECONDARY",
+            "showWhen": "local!verFiltros"
+           }
+          ],
+          "marginBelow": "NONE"
+         },
+         {
+          "type": "a!sectionLayout",
+          "showWhen": "local!verFiltros",
+          "marginAbove": "STANDARD",
+          "marginBelow": "NONE",
+          "contents": [
+           {
+            "type": "a!columnsLayout",
+            "alignVertical": "BOTTOM",
+            "marginBelow": "STANDARD",
+            "stackWhen": [
+             "PHONE",
+             "TABLET_PORTRAIT"
+            ],
+            "columns": [
+             {
+              "type": "a!columnLayout",
+              "contents": [
+               {
+                "type": "a!multipleDropdownField",
+                "label": "Estado",
+                "placeholder": "Todos",
+                "choiceLabels": [
+                 "Pendiente",
+                 "En curso",
+                 "Cerrada"
+                ],
+                "choiceValues": [
+                 "Pendiente",
+                 "En curso",
+                 "Cerrada"
+                ],
+                "value": "local!fEstadoE",
+                "saveInto": "local!fEstadoE"
+               }
+              ]
+             },
+             {
+              "type": "a!columnLayout",
+              "contents": [
+               {
+                "type": "a!multipleDropdownField",
+                "label": "Sede",
+                "placeholder": "Todos",
+                "choiceLabels": [
+                 "NOR",
+                 "SUR",
+                 "EST",
+                 "OES"
+                ],
+                "choiceValues": [
+                 "NOR",
+                 "SUR",
+                 "EST",
+                 "OES"
+                ],
+                "value": "local!fSedeE",
+                "saveInto": "local!fSedeE"
+               }
+              ]
+             },
+             {
+              "type": "a!columnLayout",
+              "contents": []
+             },
+             {
+              "type": "a!columnLayout",
+              "contents": []
+             }
+            ]
+           },
+           {
+            "type": "a!richTextDisplayField",
+            "labelPosition": "COLLAPSED",
+            "value": [
+             {
+              "type": "a!richTextItem",
+              "text": "Más filtros (1)",
+              "link": {
+               "type": "a!dynamicLink",
+               "saveInto": [
+                {
+                 "type": "a!save",
+                 "target": "local!masFiltros",
+                 "value": "{not(local!masFiltros)}"
+                }
+               ]
+              },
+              "linkStyle": "STANDALONE",
+              "style": "STRONG"
+             },
+             " ",
+             {
+              "type": "a!richTextIcon",
+              "icon": "chevron-down",
+              "color": "ACCENT",
+              "showWhen": "not(local!masFiltros)"
+             },
+             {
+              "type": "a!richTextIcon",
+              "icon": "chevron-up",
+              "color": "ACCENT",
+              "showWhen": "local!masFiltros"
+             }
+            ],
+            "marginBelow": "STANDARD"
+           },
+           {
+            "type": "a!columnsLayout",
+            "alignVertical": "BOTTOM",
+            "marginBelow": "STANDARD",
+            "stackWhen": [
+             "PHONE",
+             "TABLET_PORTRAIT"
+            ],
+            "columns": [
+             {
+              "type": "a!columnLayout",
+              "contents": [
+               {
+                "type": "a!multipleDropdownField",
+                "label": "Área",
+                "placeholder": "Todos",
+                "choiceLabels": [
+                 "Mantenimiento",
+                 "Sistemas",
+                 "Operaciones",
+                 "Limpieza"
+                ],
+                "choiceValues": [
+                 "Mantenimiento",
+                 "Sistemas",
+                 "Operaciones",
+                 "Limpieza"
+                ],
+                "value": "local!fAreaE",
+                "saveInto": "local!fAreaE"
+               }
+              ]
+             },
+             {
+              "type": "a!columnLayout",
+              "contents": []
+             },
+             {
+              "type": "a!columnLayout",
+              "contents": []
+             },
+             {
+              "type": "a!columnLayout",
+              "contents": []
+             }
+            ],
+            "showWhen": "local!masFiltros"
+           },
+           {
+            "type": "a!buttonArrayLayout",
+            "align": "END",
+            "marginBelow": "NONE",
+            "buttons": [
+             {
+              "type": "a!buttonWidget",
+              "label": "Limpiar",
+              "style": "OUTLINE",
+              "color": "SECONDARY",
+              "size": "SMALL",
+              "icon": "eraser",
+              "saveInto": [
+               {
+                "type": "a!save",
+                "target": "local!fEstadoE",
+                "value": [
+                 "Pendiente",
+                 "En curso"
+                ]
+               },
+               {
+                "type": "a!save",
+                "target": "local!fEstado",
+                "value": [
+                 "Pendiente",
+                 "En curso"
+                ]
+               },
+               {
+                "type": "a!save",
+                "target": "local!fSedeE",
+                "value": []
+               },
+               {
+                "type": "a!save",
+                "target": "local!fSede7",
+                "value": []
+               },
+               {
+                "type": "a!save",
+                "target": "local!fAreaE",
+                "value": []
+               },
+               {
+                "type": "a!save",
+                "target": "local!fArea7",
+                "value": []
+               }
+              ]
+             },
+             {
+              "type": "a!buttonWidget",
+              "label": "Aplicar filtros",
+              "style": "OUTLINE",
+              "color": "ACCENT",
+              "size": "SMALL",
+              "icon": "filter",
+              "saveInto": [
+               {
+                "type": "a!save",
+                "target": "local!fEstado",
+                "value": "{local!fEstadoE}"
+               },
+               {
+                "type": "a!save",
+                "target": "local!fSede7",
+                "value": "{local!fSedeE}"
+               },
+               {
+                "type": "a!save",
+                "target": "local!fArea7",
+                "value": "{local!fAreaE}"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ],
+        "marginBelow": "STANDARD"
+       },
+       {
+        "type": "a!cardLayout",
+        "style": "NONE",
+        "showBorder": false,
+        "showShadow": true,
+        "shape": "SEMI_ROUNDED",
+        "padding": "STANDARD",
+        "contents": [
+         {
+          "type": "a!textField",
+          "label": "Buscar",
+          "labelPosition": "COLLAPSED",
+          "placeholder": "Buscar por código o título",
+          "value": "local!q7",
+          "saveInto": "local!q7",
+          "refreshAfter": "KEYPRESS",
+          "marginBelow": "STANDARD"
+         },
+         {
+          "type": "a!gridField",
+          "labelPosition": "COLLAPSED",
+          "data": "recordType!INC Incidencia",
+          "borderStyle": "LIGHT",
+          "shadeAlternateRows": false,
+          "spacing": "STANDARD",
+          "pageSize": 5,
+          "rowHeader": 1,
+          "emptyGridMessage": "No hay incidencias que cumplan los filtros",
+          "columns": [
+           {
+            "type": "a!gridColumn",
+            "label": "Incidencia",
+            "value": {
+             "type": "a!richTextDisplayField",
+             "labelPosition": "COLLAPSED",
+             "value": [
+              {
+               "type": "a!richTextItem",
+               "text": "{fv!row.codigo}",
+               "style": "STRONG"
+              },
+              "\n",
+              {
+               "type": "a!richTextItem",
+               "text": "{fv!row.titulo}",
+               "color": "SECONDARY",
+               "size": "SMALL"
+              }
+             ]
+            },
+            "width": "4X"
+           },
+           {
+            "type": "a!gridColumn",
+            "label": "Sede",
+            "value": "{fv!row.sede}",
+            "width": "NARROW"
+           },
+           {
+            "type": "a!gridColumn",
+            "label": "Área",
+            "value": "{fv!row.area}",
+            "width": "2X"
+           },
+           {
+            "type": "a!gridColumn",
+            "label": "Estado",
+            "value": {
+             "type": "a!tagField",
+             "labelPosition": "COLLAPSED",
+             "size": "SMALL",
+             "tags": [
+              {
+               "type": "a!tagItem",
+               "text": "{fv!row.estado}",
+               "backgroundColor": "{fv!row.estado|map:estadoGrid}"
+              }
+             ]
+            },
+            "width": "NARROW_PLUS"
+           }
+          ],
+          "$filter": "and(or(a!isNullOrEmpty(local!q7), search(local!q7, fv!row.codigo) > 0, search(local!q7, fv!row.titulo) > 0), or(a!isNullOrEmpty(local!fEstado), contains(local!fEstado, fv!row.estado)), or(a!isNullOrEmpty(local!fSede7), contains(local!fSede7, fv!row.sede)), or(a!isNullOrEmpty(local!fArea7), contains(local!fArea7, fv!row.area)))"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "a!sectionLayout",
+      "marginBelow": "EVEN_MORE",
+      "contents": [
+       {
+        "type": "a!headingField",
+        "text": "record_header",
+        "size": "MEDIUM",
+        "headingTag": "H2",
+        "marginBelow": "EVEN_LESS"
+       },
+       {
+        "type": "a!richTextDisplayField",
+        "labelPosition": "COLLAPSED",
+        "marginBelow": "STANDARD",
+        "value": [
+         {
+          "type": "a!richTextItem",
+          "text": "La cabecera de la ficha y de la tarea, la misma en las dos: la banda con el estado, la tarea en curso y los botones de la cabecera; debajo, los datos generales en dos bloques (el registro y su entidad asociada) y la línea de progreso.",
+          "color": "SECONDARY"
+         }
+        ]
+       },
+       {
+        "type": "a!cardLayout",
+        "style": "NONE",
+        "showBorder": false,
+        "showShadow": true,
+        "shape": "SEMI_ROUNDED",
+        "padding": "LESS",
+        "contents": [
+         {
+          "type": "a!columnsLayout",
+          "alignVertical": "MIDDLE",
+          "marginBelow": "NONE",
+          "columns": [
+           {
+            "type": "a!columnLayout",
+            "contents": [
+             {
+              "type": "a!sideBySideLayout",
+              "alignVertical": "MIDDLE",
+              "spacing": "STANDARD",
+              "items": [
+               {
+                "type": "a!sideBySideItem",
+                "width": "MINIMIZE",
+                "item": {
+                 "type": "a!tagField",
+                 "labelPosition": "COLLAPSED",
+                 "size": "SMALL",
+                 "tags": [
+                  {
+                   "type": "a!tagItem",
+                   "text": "{\"En curso\"}",
+                   "backgroundColor": "{\"En curso\"|map:estado}"
+                  }
+                 ],
+                 "marginBelow": "NONE"
+                }
+               },
+               {
+                "type": "a!sideBySideItem",
+                "item": {
+                 "type": "a!richTextDisplayField",
+                 "labelPosition": "COLLAPSED",
+                 "value": [
+                  {
+                   "type": "a!richTextIcon",
+                   "icon": "tasks",
+                   "color": "SECONDARY"
+                  },
+                  " ",
+                  "Tarea: Reparar la avería (Equipo de cubiertas)"
+                 ],
+                 "marginBelow": "NONE"
+                }
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "a!columnLayout",
+            "width": "AUTO",
+            "contents": [
+             {
+              "type": "a!buttonArrayLayout",
+              "align": "END",
+              "marginBelow": "NONE",
+              "buttons": [
+               {
+                "type": "a!buttonWidget",
+                "label": "Cancelar incidencia",
+                "style": "OUTLINE",
+                "color": "ACCENT",
+                "icon": "ban",
+                "$action": {
+                 "set": {
+                  "local!cancelada": true
+                 }
+                }
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ],
+        "marginBelow": "STANDARD"
+       },
+       {
+        "type": "a!cardLayout",
+        "style": "NONE",
+        "showBorder": false,
+        "showShadow": true,
+        "shape": "SEMI_ROUNDED",
+        "padding": "STANDARD",
+        "contents": [
+         {
+          "type": "a!columnsLayout",
+          "showDividers": true,
+          "spacing": "SPARSE",
+          "stackWhen": [
+           "PHONE",
+           "TABLET_PORTRAIT"
+          ],
+          "marginBelow": "STANDARD",
+          "columns": [
+           {
+            "type": "a!columnLayout",
+            "contents": [
+             {
+              "type": "a!sectionLayout",
+              "label": "INCIDENCIA",
+              "labelSize": "SMALL",
+              "labelHeadingTag": "H3",
+              "labelColor": "SECONDARY",
+              "marginBelow": "NONE",
+              "contents": [
+               {
+                "type": "a!sectionLayout",
+                "marginBelow": "NONE",
+                "contents": [
+                 {
+                  "type": "a!columnsLayout",
+                  "marginBelow": "LESS",
+                  "stackWhen": [
+                   "PHONE"
+                  ],
+                  "columns": [
+                   {
+                    "type": "a!columnLayout",
+                    "contents": [
+                     {
+                      "type": "a!sideBySideLayout",
+                      "spacing": "STANDARD",
+                      "alignVertical": "TOP",
+                      "items": [
+                       {
+                        "type": "a!sideBySideItem",
+                        "width": "MINIMIZE",
+                        "item": {
+                         "type": "a!richTextDisplayField",
+                         "labelPosition": "COLLAPSED",
+                         "value": [
+                          {
+                           "type": "a!richTextItem",
+                           "text": "Código:",
+                           "style": "STRONG"
+                          }
+                         ],
+                         "marginBelow": "NONE"
+                        }
+                       },
+                       {
+                        "type": "a!sideBySideItem",
+                        "item": {
+                         "type": "a!richTextDisplayField",
+                         "labelPosition": "COLLAPSED",
+                         "value": [
+                          {
+                           "type": "a!richTextItem",
+                           "text": "INC-2026-0412"
+                          }
+                         ],
+                         "marginBelow": "NONE"
+                        }
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "a!columnsLayout",
+                  "marginBelow": "LESS",
+                  "stackWhen": [
+                   "PHONE"
+                  ],
+                  "columns": [
+                   {
+                    "type": "a!columnLayout",
+                    "contents": [
+                     {
+                      "type": "a!sideBySideLayout",
+                      "spacing": "STANDARD",
+                      "alignVertical": "TOP",
+                      "items": [
+                       {
+                        "type": "a!sideBySideItem",
+                        "width": "MINIMIZE",
+                        "item": {
+                         "type": "a!richTextDisplayField",
+                         "labelPosition": "COLLAPSED",
+                         "value": [
+                          {
+                           "type": "a!richTextItem",
+                           "text": "Prioridad:",
+                           "style": "STRONG"
+                          }
+                         ],
+                         "marginBelow": "NONE"
+                        }
+                       },
+                       {
+                        "type": "a!sideBySideItem",
+                        "item": {
+                         "type": "a!richTextDisplayField",
+                         "labelPosition": "COLLAPSED",
+                         "value": [
+                          {
+                           "type": "a!richTextItem",
+                           "text": "Alta"
+                          }
+                         ],
+                         "marginBelow": "NONE"
+                        }
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "a!columnsLayout",
+                  "marginBelow": "LESS",
+                  "stackWhen": [
+                   "PHONE"
+                  ],
+                  "columns": [
+                   {
+                    "type": "a!columnLayout",
+                    "contents": [
+                     {
+                      "type": "a!sideBySideLayout",
+                      "spacing": "STANDARD",
+                      "alignVertical": "TOP",
+                      "items": [
+                       {
+                        "type": "a!sideBySideItem",
+                        "width": "MINIMIZE",
+                        "item": {
+                         "type": "a!richTextDisplayField",
+                         "labelPosition": "COLLAPSED",
+                         "value": [
+                          {
+                           "type": "a!richTextItem",
+                           "text": "Sede:",
+                           "style": "STRONG"
+                          }
+                         ],
+                         "marginBelow": "NONE"
+                        }
+                       },
+                       {
+                        "type": "a!sideBySideItem",
+                        "item": {
+                         "type": "a!richTextDisplayField",
+                         "labelPosition": "COLLAPSED",
+                         "value": [
+                          {
+                           "type": "a!richTextItem",
+                           "text": "NOR"
+                          }
+                         ],
+                         "marginBelow": "NONE"
+                        }
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "a!columnLayout",
+            "contents": [
+             {
+              "type": "a!sectionLayout",
+              "label": "CONTRATO DE MANTENIMIENTO",
+              "labelSize": "SMALL",
+              "labelHeadingTag": "H3",
+              "labelColor": "SECONDARY",
+              "marginBelow": "NONE",
+              "contents": [
+               {
+                "type": "a!sectionLayout",
+                "marginBelow": "NONE",
+                "contents": [
+                 {
+                  "type": "a!columnsLayout",
+                  "marginBelow": "LESS",
+                  "stackWhen": [
+                   "PHONE"
+                  ],
+                  "columns": [
+                   {
+                    "type": "a!columnLayout",
+                    "contents": [
+                     {
+                      "type": "a!sideBySideLayout",
+                      "spacing": "STANDARD",
+                      "alignVertical": "TOP",
+                      "items": [
+                       {
+                        "type": "a!sideBySideItem",
+                        "width": "MINIMIZE",
+                        "item": {
+                         "type": "a!richTextDisplayField",
+                         "labelPosition": "COLLAPSED",
+                         "value": [
+                          {
+                           "type": "a!richTextItem",
+                           "text": "Expediente:",
+                           "style": "STRONG"
+                          }
+                         ],
+                         "marginBelow": "NONE"
+                        }
+                       },
+                       {
+                        "type": "a!sideBySideItem",
+                        "item": {
+                         "type": "a!richTextDisplayField",
+                         "labelPosition": "COLLAPSED",
+                         "value": [
+                          {
+                           "type": "a!richTextItem",
+                           "text": "EXP-2026-0003"
+                          }
+                         ],
+                         "marginBelow": "NONE"
+                        }
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "a!columnsLayout",
+                  "marginBelow": "LESS",
+                  "stackWhen": [
+                   "PHONE"
+                  ],
+                  "columns": [
+                   {
+                    "type": "a!columnLayout",
+                    "contents": [
+                     {
+                      "type": "a!sideBySideLayout",
+                      "spacing": "STANDARD",
+                      "alignVertical": "TOP",
+                      "items": [
+                       {
+                        "type": "a!sideBySideItem",
+                        "width": "MINIMIZE",
+                        "item": {
+                         "type": "a!richTextDisplayField",
+                         "labelPosition": "COLLAPSED",
+                         "value": [
+                          {
+                           "type": "a!richTextItem",
+                           "text": "Empresa:",
+                           "style": "STRONG"
+                          }
+                         ],
+                         "marginBelow": "NONE"
+                        }
+                       },
+                       {
+                        "type": "a!sideBySideItem",
+                        "item": {
+                         "type": "a!richTextDisplayField",
+                         "labelPosition": "COLLAPSED",
+                         "value": [
+                          {
+                           "type": "a!richTextItem",
+                           "text": "Clima Norte S.L."
+                          }
+                         ],
+                         "marginBelow": "NONE"
+                        }
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "a!columnsLayout",
+                  "marginBelow": "LESS",
+                  "stackWhen": [
+                   "PHONE"
+                  ],
+                  "columns": [
+                   {
+                    "type": "a!columnLayout",
+                    "contents": [
+                     {
+                      "type": "a!sideBySideLayout",
+                      "spacing": "STANDARD",
+                      "alignVertical": "TOP",
+                      "items": [
+                       {
+                        "type": "a!sideBySideItem",
+                        "width": "MINIMIZE",
+                        "item": {
+                         "type": "a!richTextDisplayField",
+                         "labelPosition": "COLLAPSED",
+                         "value": [
+                          {
+                           "type": "a!richTextItem",
+                           "text": "Vigencia:",
+                           "style": "STRONG"
+                          }
+                         ],
+                         "marginBelow": "NONE"
+                        }
+                       },
+                       {
+                        "type": "a!sideBySideItem",
+                        "item": {
+                         "type": "a!richTextDisplayField",
+                         "labelPosition": "COLLAPSED",
+                         "value": [
+                          {
+                           "type": "a!richTextItem",
+                           "text": "31/12/2027"
+                          }
+                         ],
+                         "marginBelow": "NONE"
+                        }
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "a!milestoneField",
+          "labelPosition": "COLLAPSED",
+          "steps": [
+           "Registrada",
+           "En análisis",
+           "En reparación",
+           "Finalizada"
+          ],
+          "active": 3,
+          "stepStyle": "LINE",
+          "color": "ACCENT",
+          "marginBelow": "NONE"
+         }
+        ],
+        "marginBelow": "MORE"
+       }
+      ]
+     },
+     {
+      "type": "a!sectionLayout",
+      "marginBelow": "EVEN_MORE",
+      "contents": [
+       {
+        "type": "a!headingField",
+        "text": "collapsible_section · collapsible_locals · block_card · data_pairs",
+        "size": "MEDIUM",
+        "headingTag": "H2",
+        "marginBelow": "EVEN_LESS"
+       },
+       {
+        "type": "a!richTextDisplayField",
+        "labelPosition": "COLLAPSED",
+        "marginBelow": "STANDARD",
+        "value": [
+         {
+          "type": "a!richTextItem",
+          "text": "Secciones desplegables de una ficha, cuando el cliente ya las usa en sus BPM. La que está abierta al entrar la dice el DF (collapsible_locals); las acciones de la sección, en su banda, solo con ella abierta.",
+          "color": "SECONDARY"
+         }
+        ]
+       },
+       {
+        "type": "a!cardLayout",
+        "style": "NONE",
+        "showBorder": false,
+        "showShadow": true,
+        "shape": "SEMI_ROUNDED",
+        "padding": "STANDARD",
+        "marginBelow": "STANDARD",
+        "decorativeBarPosition": "{if(local!secDatos, \"START\", \"NONE\")}",
+        "decorativeBarColor": "ACCENT",
+        "contents": [
+         {
+          "type": "a!columnsLayout",
+          "alignVertical": "MIDDLE",
+          "marginBelow": "NONE",
+          "columns": [
+           {
+            "type": "a!columnLayout",
+            "contents": [
+             {
+              "type": "a!richTextDisplayField",
+              "labelPosition": "COLLAPSED",
+              "value": [
+               {
+                "type": "a!richTextIcon",
+                "icon": "info-circle",
+                "color": "ACCENT"
+               },
+               " ",
+               {
+                "type": "a!richTextItem",
+                "text": "Información básica",
+                "link": {
+                 "type": "a!dynamicLink",
+                 "saveInto": [
+                  {
+                   "type": "a!save",
+                   "target": "local!secDatos",
+                   "value": "{not(local!secDatos)}"
+                  }
+                 ]
+                },
+                "linkStyle": "STANDALONE",
+                "style": "STRONG",
+                "size": "MEDIUM"
+               },
+               " ",
+               {
+                "type": "a!richTextIcon",
+                "icon": "chevron-down",
+                "color": "ACCENT",
+                "showWhen": "not(local!secDatos)"
+               },
+               {
+                "type": "a!richTextIcon",
+                "icon": "chevron-up",
+                "color": "ACCENT",
+                "showWhen": "local!secDatos"
+               }
+              ],
+              "marginBelow": "NONE"
+             }
+            ]
+           },
+           {
+            "type": "a!columnLayout",
+            "width": "AUTO",
+            "contents": [
+             {
+              "type": "a!buttonArrayLayout",
+              "align": "END",
+              "marginBelow": "NONE",
+              "showWhen": "local!secDatos",
+              "buttons": [
+               {
+                "type": "a!buttonWidget",
+                "label": "Editar",
+                "style": "OUTLINE",
+                "color": "SECONDARY",
+                "size": "SMALL",
+                "icon": "pencil",
+                "$action": {
+                 "set": {
+                  "local!editando": true
+                 }
+                }
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "a!cardLayout",
+          "showWhen": "local!secDatos",
+          "style": "STANDARD",
+          "showBorder": false,
+          "padding": "STANDARD",
+          "shape": "SEMI_ROUNDED",
+          "marginAbove": "STANDARD",
+          "contents": [
+           {
+            "type": "a!cardLayout",
+            "style": "NONE",
+            "showBorder": false,
+            "showShadow": false,
+            "shape": "SEMI_ROUNDED",
+            "padding": "STANDARD",
+            "marginBelow": "STANDARD",
+            "contents": [
+             {
+              "type": "a!sectionLayout",
+              "marginBelow": "NONE",
+              "contents": [
+               {
+                "type": "a!columnsLayout",
+                "marginBelow": "LESS",
+                "stackWhen": [
+                 "PHONE"
+                ],
+                "columns": [
+                 {
+                  "type": "a!columnLayout",
+                  "contents": [
+                   {
+                    "type": "a!sideBySideLayout",
+                    "spacing": "STANDARD",
+                    "alignVertical": "TOP",
+                    "items": [
+                     {
+                      "type": "a!sideBySideItem",
+                      "width": "MINIMIZE",
+                      "item": {
+                       "type": "a!richTextDisplayField",
+                       "labelPosition": "COLLAPSED",
+                       "value": [
+                        {
+                         "type": "a!richTextItem",
+                         "text": "Título:",
+                         "style": "STRONG"
+                        }
+                       ],
+                       "marginBelow": "NONE"
+                      }
+                     },
+                     {
+                      "type": "a!sideBySideItem",
+                      "item": {
+                       "type": "a!richTextDisplayField",
+                       "labelPosition": "COLLAPSED",
+                       "value": [
+                        {
+                         "type": "a!richTextItem",
+                         "text": "Fuga de agua en el falso techo"
+                        }
+                       ],
+                       "marginBelow": "NONE"
+                      }
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "a!columnLayout",
+                  "contents": [
+                   {
+                    "type": "a!sideBySideLayout",
+                    "spacing": "STANDARD",
+                    "alignVertical": "TOP",
+                    "items": [
+                     {
+                      "type": "a!sideBySideItem",
+                      "width": "MINIMIZE",
+                      "item": {
+                       "type": "a!richTextDisplayField",
+                       "labelPosition": "COLLAPSED",
+                       "value": [
+                        {
+                         "type": "a!richTextItem",
+                         "text": "Área:",
+                         "style": "STRONG"
+                        }
+                       ],
+                       "marginBelow": "NONE"
+                      }
+                     },
+                     {
+                      "type": "a!sideBySideItem",
+                      "item": {
+                       "type": "a!richTextDisplayField",
+                       "labelPosition": "COLLAPSED",
+                       "value": [
+                        {
+                         "type": "a!richTextItem",
+                         "text": "Mantenimiento"
+                        }
+                       ],
+                       "marginBelow": "NONE"
+                      }
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "a!columnsLayout",
+                "marginBelow": "LESS",
+                "stackWhen": [
+                 "PHONE"
+                ],
+                "columns": [
+                 {
+                  "type": "a!columnLayout",
+                  "contents": [
+                   {
+                    "type": "a!sideBySideLayout",
+                    "spacing": "STANDARD",
+                    "alignVertical": "TOP",
+                    "items": [
+                     {
+                      "type": "a!sideBySideItem",
+                      "width": "MINIMIZE",
+                      "item": {
+                       "type": "a!richTextDisplayField",
+                       "labelPosition": "COLLAPSED",
+                       "value": [
+                        {
+                         "type": "a!richTextItem",
+                         "text": "Detectada:",
+                         "style": "STRONG"
+                        }
+                       ],
+                       "marginBelow": "NONE"
+                      }
+                     },
+                     {
+                      "type": "a!sideBySideItem",
+                      "item": {
+                       "type": "a!richTextDisplayField",
+                       "labelPosition": "COLLAPSED",
+                       "value": [
+                        {
+                         "type": "a!richTextItem",
+                         "text": "21/09/2026"
+                        }
+                       ],
+                       "marginBelow": "NONE"
+                      }
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "a!columnLayout",
+                  "contents": [
+                   {
+                    "type": "a!sideBySideLayout",
+                    "spacing": "STANDARD",
+                    "alignVertical": "TOP",
+                    "items": [
+                     {
+                      "type": "a!sideBySideItem",
+                      "width": "MINIMIZE",
+                      "item": {
+                       "type": "a!richTextDisplayField",
+                       "labelPosition": "COLLAPSED",
+                       "value": [
+                        {
+                         "type": "a!richTextItem",
+                         "text": "Notificada por:",
+                         "style": "STRONG"
+                        }
+                       ],
+                       "marginBelow": "NONE"
+                      }
+                     },
+                     {
+                      "type": "a!sideBySideItem",
+                      "item": {
+                       "type": "a!richTextDisplayField",
+                       "labelPosition": "COLLAPSED",
+                       "value": [
+                        {
+                         "type": "a!richTextItem",
+                         "text": "Rocío Sánchez Vidal"
+                        }
+                       ],
+                       "marginBelow": "NONE"
+                      }
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "a!cardLayout",
+        "style": "NONE",
+        "showBorder": false,
+        "showShadow": true,
+        "shape": "SEMI_ROUNDED",
+        "padding": "STANDARD",
+        "marginBelow": "STANDARD",
+        "decorativeBarPosition": "{if(local!secDocs, \"START\", \"NONE\")}",
+        "decorativeBarColor": "ACCENT",
+        "contents": [
+         {
+          "type": "a!columnsLayout",
+          "alignVertical": "MIDDLE",
+          "marginBelow": "NONE",
+          "columns": [
+           {
+            "type": "a!columnLayout",
+            "contents": [
+             {
+              "type": "a!richTextDisplayField",
+              "labelPosition": "COLLAPSED",
+              "value": [
+               {
+                "type": "a!richTextIcon",
+                "icon": "file-text-o",
+                "color": "ACCENT"
+               },
+               " ",
+               {
+                "type": "a!richTextItem",
+                "text": "Documentación",
+                "link": {
+                 "type": "a!dynamicLink",
+                 "saveInto": [
+                  {
+                   "type": "a!save",
+                   "target": "local!secDocs",
+                   "value": "{not(local!secDocs)}"
+                  }
+                 ]
+                },
+                "linkStyle": "STANDALONE",
+                "style": "STRONG",
+                "size": "MEDIUM"
+               },
+               " ",
+               {
+                "type": "a!richTextIcon",
+                "icon": "chevron-down",
+                "color": "ACCENT",
+                "showWhen": "not(local!secDocs)"
+               },
+               {
+                "type": "a!richTextIcon",
+                "icon": "chevron-up",
+                "color": "ACCENT",
+                "showWhen": "local!secDocs"
+               }
+              ],
+              "marginBelow": "NONE"
+             }
+            ]
+           },
+           {
+            "type": "a!columnLayout",
+            "width": "AUTO",
+            "contents": [
+             {
+              "type": "a!buttonArrayLayout",
+              "align": "END",
+              "marginBelow": "NONE",
+              "showWhen": "local!secDocs",
+              "buttons": [
+               {
+                "type": "a!buttonWidget",
+                "label": "Adjuntar",
+                "style": "OUTLINE",
+                "color": "SECONDARY",
+                "size": "SMALL",
+                "icon": "paperclip",
+                "$action": {
+                 "set": {
+                  "local!adjuntando": true
+                 }
+                }
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "a!cardLayout",
+          "showWhen": "local!secDocs",
+          "style": "STANDARD",
+          "showBorder": false,
+          "padding": "STANDARD",
+          "shape": "SEMI_ROUNDED",
+          "marginAbove": "STANDARD",
+          "contents": [
+           {
+            "type": "a!cardLayout",
+            "style": "NONE",
+            "showBorder": false,
+            "showShadow": false,
+            "shape": "SEMI_ROUNDED",
+            "padding": "STANDARD",
+            "marginBelow": "STANDARD",
+            "contents": [
+             {
+              "type": "a!sectionLayout",
+              "contents": [
+               {
+                "type": "a!forEach",
+                "items": "local!docs7",
+                "expression": {
+                 "type": "a!sectionLayout",
+                 "marginBelow": "NONE",
+                 "contents": [
+                  {
+                   "type": "a!sideBySideLayout",
+                   "alignVertical": "MIDDLE",
+                   "marginBelow": "LESS",
+                   "items": [
+                    {
+                     "type": "a!sideBySideItem",
+                     "width": "MINIMIZE",
+                     "item": {
+                      "type": "a!richTextDisplayField",
+                      "labelPosition": "COLLAPSED",
+                      "value": [
+                       {
+                        "type": "a!richTextIcon",
+                        "icon": "{fv!item.icono}",
+                        "size": "LARGE",
+                        "color": "ACCENT"
+                       }
+                      ]
+                     }
+                    },
+                    {
+                     "type": "a!sideBySideItem",
+                     "item": {
+                      "type": "a!richTextDisplayField",
+                      "labelPosition": "COLLAPSED",
+                      "value": [
+                       {
+                        "type": "a!richTextItem",
+                        "text": "{fv!item.nombre}",
+                        "style": "STRONG"
+                       },
+                       "\n",
+                       {
+                        "type": "a!richTextItem",
+                        "text": "{fv!item.meta}",
+                        "color": "SECONDARY",
+                        "size": "SMALL"
+                       }
+                      ]
+                     }
+                    }
+                   ]
+                  },
+                  {
+                   "type": "a!horizontalLine",
+                   "color": "SECONDARY",
+                   "marginBelow": "LESS",
+                   "showWhen": "not(fv!isLast)"
+                  }
+                 ]
+                }
+               }
+              ],
+              "marginBelow": "NONE"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "a!sectionLayout",
+      "marginBelow": "EVEN_MORE",
+      "contents": [
+       {
+        "type": "a!headingField",
+        "text": "form_block · dialog(icon=…)",
+        "size": "MEDIUM",
+        "headingTag": "H2",
+        "marginBelow": "EVEN_LESS"
+       },
+       {
+        "type": "a!richTextDisplayField",
+        "labelPosition": "COLLAPSED",
+        "marginBelow": "STANDARD",
+        "value": [
+         {
+          "type": "a!richTextItem",
+          "text": "Bloques de un formulario o diálogo con su título, su icono y una línea que los separa; el diálogo lleva el icono de su acción en un sello.",
+          "color": "SECONDARY"
+         }
+        ]
+       },
+       {
+        "type": "a!cardLayout",
+        "style": "NONE",
+        "showBorder": false,
+        "showShadow": true,
+        "shape": "SEMI_ROUNDED",
+        "padding": "STANDARD",
+        "contents": [
+         {
+          "type": "a!sectionLayout",
+          "marginBelow": "NONE",
+          "contents": [
+           {
+            "type": "a!richTextDisplayField",
+            "labelPosition": "COLLAPSED",
+            "value": [
+             {
+              "type": "a!richTextIcon",
+              "icon": "info-circle",
+              "color": "ACCENT"
+             },
+             " ",
+             {
+              "type": "a!richTextItem",
+              "text": "Datos de la incidencia",
+              "size": "MEDIUM",
+              "style": "STRONG"
+             }
+            ],
+            "marginBelow": "STANDARD"
+           },
+           {
+            "type": "a!textField",
+            "label": "Título",
+            "value": "local!t7",
+            "saveInto": "local!t7"
+           }
+          ]
+         },
+         {
+          "type": "a!sectionLayout",
+          "marginBelow": "NONE",
+          "contents": [
+           {
+            "type": "a!horizontalLine",
+            "marginAbove": "STANDARD",
+            "marginBelow": "STANDARD"
+           },
+           {
+            "type": "a!richTextDisplayField",
+            "labelPosition": "COLLAPSED",
+            "value": [
+             {
+              "type": "a!richTextIcon",
+              "icon": "map-marker",
+              "color": "ACCENT"
+             },
+             " ",
+             {
+              "type": "a!richTextItem",
+              "text": "Ubicación",
+              "size": "MEDIUM",
+              "style": "STRONG"
+             }
+            ],
+            "marginBelow": "STANDARD"
+           },
+           {
+            "type": "a!columnsLayout",
+            "columns": [
+             {
+              "type": "a!columnLayout",
+              "contents": [
+               {
+                "type": "a!dropdownField",
+                "label": "Sede",
+                "placeholder": "Seleccione",
+                "choiceLabels": [
+                 "NOR",
+                 "SUR",
+                 "EST",
+                 "OES"
+                ],
+                "choiceValues": [
+                 "NOR",
+                 "SUR",
+                 "EST",
+                 "OES"
+                ],
+                "value": "local!s7",
+                "saveInto": "local!s7"
+               }
+              ]
+             },
+             {
+              "type": "a!columnLayout",
+              "contents": [
+               {
+                "type": "a!textField",
+                "label": "Planta",
+                "value": "local!pl7",
+                "saveInto": "local!pl7"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
   }
  ],
  "captures": [
@@ -15024,6 +16673,10 @@
   {
    "name": "06-patrones269",
    "screen": "patrones269"
+  },
+  {
+   "name": "07-ficha",
+   "screen": "ficha"
   }
  ]
 }

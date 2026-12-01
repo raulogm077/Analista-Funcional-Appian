@@ -804,6 +804,40 @@ def capturas_solo(tmp):
             ("validate.py --anterior sin --confirmadas no compara nada y no falla", anterior)]
 
 
+def avisos_de_demo(tmp):
+    """[(qué, problemas)] de lo que el validador dice de un prototipo que en la demo falla: un botón o un enlace que no
+    hace nada, un showWhen con un filtro que el prototipo no evalúa, los filtros dentro de la tarjeta del grid y un
+    diálogo sin icono. Sin navegador."""
+    d = tmp / "avisos de demo"
+    d.mkdir()
+    dd_ = lambda v: {"type": "a!dropdownField", "label": v, "choiceLabels": ["A"], "choiceValues": ["A"], "value": f"local!{v}", "saveInto": f"local!{v}"}
+    spec = {"app": {"name": "Avisos", "language": "es", "appianVersion": "26.9", "today": "2026-11-28"},
+            "site": {"displayName": "P", "home": "p", "pages": [{"title": "P", "screen": "p"}]}, "requirements": [{"id": "R1", "title": "R"}],
+            "maps": {"m": {"*": "x"}}, "data": {"filas": {"recordType": "R Registro", "rows": [{"id": 1}]}},
+            "screens": [{"id": "p", "title": "P", "type": "page", "pattern": "P01", "req": ["R1"], "local": {"local!a": None, "local!b": None},
+                         "interface": {"type": "a!headerContentLayout", "contents": [
+                             {"type": "a!buttonArrayLayout", "buttons": [{"type": "a!buttonWidget", "label": "Nuevo flujo"},
+                                                                         {"type": "a!buttonWidget", "label": "Abre", "$action": {"dialog": "d"}},
+                                                                         {"type": "a!buttonWidget", "label": "Fuera", "disabled": True}]},
+                             {"type": "a!richTextDisplayField", "value": [{"type": "a!richTextItem", "text": "Descargar", "link": {"type": "a!dynamicLink"}}],
+                              "showWhen": "{local!a|map:m}"},
+                             {"type": "a!cardLayout", "contents": [{"type": "a!columnsLayout", "columns": [
+                                 {"type": "a!columnLayout", "contents": [dd_("a")]}, {"type": "a!columnLayout", "contents": [dd_("b")]}]},
+                                 {"type": "a!gridField", "data": "data!filas", "columns": [{"type": "a!gridColumn", "label": "Id", "value": "{fv!row.id}"}]}]}]}},
+                        {"id": "d", "title": "D", "type": "dialog", "pattern": "P07", "req": ["R1"],
+                         "interface": {"type": "a!formLayout", "titleBar": "D", "contents": [],
+                                       "buttons": {"type": "a!buttonLayout", "primaryButtons": [{"type": "a!buttonWidget", "label": "Cerrar", "$action": {"close": True}}]}}}]}
+    (d / "app.json").write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")
+    code, out = run([HERE / "validate.py", d / "app.json"])
+    esperado = {"botón y enlace sin acción (y no los que la tienen o están desactivados)":
+                "2 botones o enlaces sin acción («Nuevo flujo», «Descargar»)" in out,
+                "showWhen con «|map:», error": "showWhen con un filtro" in out and code == 1,
+                "filtros en la tarjeta del grid": "misma tarjeta que el grid" in out,
+                "diálogo sin icono": "diálogo sin icono" in out}
+    return [("validate.py avisa de lo que falla en una demo: " + ", ".join(esperado),
+             [f"no avisa de: {k}" for k, v in esperado.items() if not v] + ([out[-1500:]] if not all(esperado.values()) else []))]
+
+
 # color calculado de las iniciales del avatar de la cabecera y su color propio (style), en el navegador
 AVATAR = ("import sys; from pathlib import Path; sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1])\n"
           "from entorno import sync_playwright, launch_browser\n"
@@ -910,7 +944,7 @@ def main():
         ok = ok and not con_cr
         print("✗ Finales de línea: llevan \\r " + ", ".join(con_cr) if con_cr else
               "✓ Finales de línea: el app.json, el HTML y la trazabilidad se escriben con \\n en cualquier sistema")
-        for que, probs in brands(tmp, built) + marca_cliente(tmp, built) + marca_detalles(tmp) + capturas_solo(tmp):
+        for que, probs in brands(tmp, built) + marca_cliente(tmp, built) + marca_detalles(tmp) + capturas_solo(tmp) + avisos_de_demo(tmp):
             if probs:
                 ok = False
                 print(f"✗ Marca: {que}\n  " + "\n  ".join(probs))
@@ -951,6 +985,9 @@ def main():
             code, out = run([AQUI / "test_desplegables.py"])
             ok = ok and code == 0
             print("✓ Desplegables y fechas como en Appian: múltiple, única, filtro, rango, KEYPRESS y modal" if code == 0 else f"✗ Desplegables y fechas:\n{out}")
+            code, out = run([AQUI / "test_filtros_ficha.py"])
+            ok = ok and code == 0
+            print("✓ Filtros en su tarjeta, cabecera, secciones desplegables y diálogo con icono" if code == 0 else f"✗ Filtros y ficha:\n{out}")
             code, out = run([AQUI / "test_novedades_2610.py"])
             ok = ok and code == 0
             print("✓ Novedades de 26.10: decimal, etiquetas, grafo, chat y cabecera; con 26.9, error" if code == 0 else f"✗ Novedades de 26.10:\n{out}")

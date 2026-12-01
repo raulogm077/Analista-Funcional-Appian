@@ -149,6 +149,7 @@ Parejas que funcionan en la marca estándar (medidas): texto `#0F203A` o `#66666
 - Cancelar, cerrar o archivar algo que se puede retomar no es destructivo: botón normal y, si se pierde trabajo sin guardar, confirmación.
 - **Pie de formulario**: los botones de envío a la derecha, con el principal SOLID; «Anterior» y «Cancelar» a la izquierda, en ese orden. Siempre hay un «Cancelar».
 - **Los botones llevan un verbo**, y ese verbo coincide con el título del formulario: «Enviar a revisión» abre «Enviar a revisión»; nunca «Aceptar».
+- **Todo botón y todo enlace hace algo en el prototipo** ✔: abre su diálogo o su pantalla (`$action`), cambia algo (`saveInto`) o va desactivado (`disabled`) con un `$note` que diga por qué («fuera del alcance de este prototipo»). Un botón que se pulsa y no hace nada parece roto en la demo. Lo que hace otro sistema (exportar, descargar, guardar en otro sitio), simulado: un aviso que dice lo que pasaría. El validador avisa de los que no hacen nada.
 - Un botón que no está disponible en ese momento se **desactiva**, no se oculta, y la pantalla dice por qué. Si lo que falta es un dato del formulario, el botón queda activo y valida con un mensaje.
 - **Acciones de registro en la cabecera**:
   - Como máximo 3 atajos ✔, con títulos cortos. El resto van en la vista o en un menú (`MENU`).
@@ -180,8 +181,9 @@ Parejas que funcionan en la marca estándar (medidas): texto `#0F203A` o `#66666
 **P01 Listado**
 - Cabecera de página (`page_header()`): H1, descripción SECONDARY de una línea y el botón principal «Nuevo X».
 - Si hay algo que requiere atención: un aviso de acción (`action_banner()`) con su botón dentro.
-- Una card con un `a!gridField`:
-  - buscador y como máximo 4 `userFilters` en la barra del grid, más exportar;
+- Los filtros, en su tarjeta plegable encima (`filter_card()`, §7.1).
+- Una card con la búsqueda encima (`search_bar()`) y un `a!gridField`:
+  - exportar en la barra del grid;
   - de 25 a 50 filas en un listado a página completa, y 5–10 cuando el grid comparte la página;
   - como máximo **7 columnas** (§7).
 - Con asistente de datos (si el análisis lo pide): `a!paneLayout` con el listado en un pane `AUTO` y el chat de datos en un pane lateral que se muestra u oculta (`ai_side_pane()` + `ai_toggle()`).
@@ -267,13 +269,20 @@ Aquí fallan casi todos los listados. Las reglas:
   - `borderStyle: "LIGHT"` y `spacing: "STANDARD"`; `DENSE` solo para listas largas de expertos.
   - `shadeAlternateRows` solo para muchos datos.
   - **El mismo estilo en todos los grids de la pantalla ✔.**
-- **Filtros**:
-  - Hasta 4 `userFilters` en la barra del grid, más el buscador.
-  - Los filtros que se usan a diario se convierten en **vistas guardadas** (pestañas o accesos «Mis informes», «Con alertas»). No hagas una card de 8 desplegables encima del grid.
+- **Filtros y búsqueda**: en su sitio, fuera de la card del grid (§7.1). Los que se usan a diario se convierten además en **vistas guardadas** (pestañas o accesos «Mis informes», «Con alertas»).
 - **Vacío**: `emptyGridMessage` concreto ✔, por ejemplo «No hay informes con alertas».
 - **Maestro-detalle**: `selectionStyle: "ROW_HIGHLIGHT"`, `maxSelections: 1`, una fila seleccionada al entrar y el detalle **al lado**, nunca debajo.
 - **Mapa de calor**: `a!gridColumn.backgroundColor` con `SUCCESS`, `WARN` o `ERROR` según un umbral, y `accessibilityText` que explique el color.
 - **Grids editables** (`a!gridLayout`): todo alineado a la izquierda, incluidos los números.
+
+### 7.1 Búsqueda y filtros de un listado
+
+- **Los filtros, en su propia tarjeta plegable encima del grid** ✔ (`filter_card()` + `filter_locals()`), nunca en la misma card ni en la misma fila que el grid: el validador avisa. Cada filtro edita su variable; «Aplicar filtros» los aplica y «Limpiar» los devuelve a su valor por defecto. Hasta 4 por fila; los menos usados, tras «Más filtros (N)» (`more=`); con muchos, agrupados por tema (registro, expediente, fechas) con `subsection()`.
+- **La búsqueda, encima del grid** y fuera de los filtros (`search_bar()`), dentro de la card del grid: filtra al escribir.
+- **Valor por defecto**: el que dice el DF o el funcional («solo los estados en trámite»), en `filter_locals()`; si no dice nada, todos.
+- **Selección múltiple** (`a!multipleDropdownField`) con «Todos» como texto de ayuda: vacío es todos.
+- **El mismo nombre** en la columna, el filtro, el campo de la ficha y el del modal («Estado registro» en los cuatro).
+- En Appian, la tarjeta de filtros es una interfaz con variables locales; si el listado solo busca y tiene hasta 4 filtros sin valor por defecto, puede ser una página Record List con sus filtros de usuario (`$note`).
 
 ## 8. Vista de registro (P02)
 
@@ -296,8 +305,19 @@ Aquí fallan casi todos los listados. Las reglas:
    - **Derecha: listas 1:N cortas**: responsable y equipo con avatar, documentos recientes con el icono de su tipo, próximas fechas. Cada lista termina en «Ver todos» → vista correspondiente.
 4. Historial en su vista: `a!eventHistoryListField(eventStyle: "TIMELINE")`.
 
+### 8.1 La estructura que dice el análisis: cabecera y secciones
+
+Cuando el análisis describe la estructura del registro (en el DF del cliente, su pantalla «<Registro> – Estructura general»; en el funcional, la historia general del registro), **esa estructura manda** sobre la de vistas de arriba, y se reproduce entera:
+- **Ficha y tarea, la misma estructura y el mismo ancho.** La tarea añade sus datos de paso y la sección «Acciones»; la ficha lleva un enlace a la tarea para quien la tiene.
+- **La cabecera** (`record_header()`): una banda con la ficha del estado (su color, como en el listado), la tarea en curso y, a la derecha, los botones de la cabecera, cada uno con su `showWhen` (solo los ve quien puede usarlos); debajo, una tarjeta con los datos generales de solo lectura en bloques distinguibles (el del registro y el de su entidad asociada, etiqueta en negrita y valor al lado) y la línea de progreso a todo el ancho. Sin migas de pan, sin datos repetidos en la cabecera y en las secciones. Lo que se marca o se edita va en su sección, no en la cabecera.
+- **Las secciones, en el orden del análisis**, cada una con su nombre exacto. Si el análisis o el cliente las quiere desplegables (como en sus otros BPM), `collapsible_section()`: el título con su icono y el chevron, la barra a la izquierda solo en la abierta, las acciones de la sección en su banda y, dentro, cada bloque en blanco (`block_card()`, `data_pairs()`). Pestañas, si dice pestañas. El «nunca apiles secciones plegables» de arriba no aplica: dilo en el `$uxIgnore` de la pantalla.
+- **La sección abierta al entrar** es la que dice el análisis, en la ficha y en la tarea (`collapsible_locals("local!secX", …)`); si no lo dice, la primera, con un `$assumption`.
+- **El aspecto en un estado final** (cancelado, finalizado): el banner que diga el análisis y las acciones que dejan de verse.
+
 ## 9. Formularios
 
+- **Diálogos con icono** ✔: el título lleva el icono de su acción en un sello (`dialog(…, icon="plus")`: `a!headerTemplateSimple` con `stampIcon`, como recomienda Appian para los diálogos con datos). Crear, `plus`; editar, `pencil`; adjuntar, `paperclip`; cancelar, `ban`; enviar, `paper-plane`. El validador avisa del diálogo sin icono.
+- **Bloques distinguibles**: en un diálogo o formulario con más de un bloque, cada uno con su título más grande, su icono y una línea que lo separa del anterior (`form_block()`); si no, el título parece un campo más. Las ventanas de creación con varios bloques, `MEDIUM_PLUS`.
 - **Una columna estrecha**. Los usuarios no se quejan de hacer scroll, y dos secciones lado a lado recargan la pantalla. No centres el formulario con columnas vacías: `contentsWidth` lo centra solo.
 - **Qué estructura elegir**:
   - Pasos secuenciales: asistente.

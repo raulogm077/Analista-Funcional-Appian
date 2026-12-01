@@ -345,19 +345,13 @@ cliente; aquí, junto con lo que se habló después. Casi todo se probó en el p
 del HTML construido. Falta llevarlo al plugin: a `design-rules.md`, a los helpers, al runtime y a las plantillas P01
 (listado), P02 (ficha), P05 (tarea) y P07 (diálogo). Cada punto, con su prueba en el selftest. Los ejemplos son
 genéricos (expediente, lote, registro). Es otro pendiente que el del repertorio de componentes de §3, que ya está hecho.
+Hecho (`evaluaciones.md`, «Prototipos desde el DF del cliente»): el prototipo desde el DF del cliente, la búsqueda y los
+filtros en su tarjeta, los bloques de los diálogos con su icono, y la cabecera, las secciones desplegables y las tarjetas
+de datos de la ficha. Pendiente, en el orden de abajo; de los filtros, el «Todos» que excluye las demás opciones.
 [prototipos]
 
 ### 4.1 Cómo se trabaja con el kit
 
-- **`capture.py` enlaza las capturas solo en las fichas PAN** del funcional. Las pantallas del DF del cliente van por
-  nombre, y la línea de la imagen la pone el analista. Decidir si `capture.py` las enlaza también por el nombre de la
-  pantalla.
-- **Prototipo desde el DF del cliente.** `appian-prototipos` parte siempre de `funcional.md` (fichas PAN). Con solo el
-  DF del cliente, no dice cómo se hace el inventario: las pantallas de 2.3 por nombre, las actividades de 2.2, la
-  matriz de 2.4.1 y los pendientes. Además, el DF describe las secciones de un registro como desplegables editables,
-  como las piden algunos clientes, mientras la guía del prototipo pide vistas de solo lectura con diálogos. Decidir
-  cuál manda o cómo se dice en el DF. Cuando el cliente ya trabaja con secciones desplegables en sus otros BPM, se
-  mantienen (§4.5) y se dice en el `$uxIgnore`.
 - **Preparar la demo.** Para enseñar el proceso entero en una reunión, el prototipo necesitó cosas que la guía no pide.
   Valorar un apartado «Preparar la demo» en la skill y que el guion salga del inventario.
   - «Crear» abre la ficha del registro recién creado, con un enlace a la tarea del primer paso.
@@ -396,13 +390,6 @@ genéricos (expediente, lote, registro). Es otro pendiente que el del repertorio
 - **Importes y fechas sin partir**: el «€» en la misma línea que el importe, y la columna con el ancho justo para no
   cortarse. Dos datos en la misma línea de una celda solo caben si la columna es ancha; con nueve o diez columnas, el
   segundo dato va en la segunda línea.
-- **La búsqueda, encima del grid**, fuera de los filtros.
-- **Los filtros, en su propia tarjeta plegable** sobre el grid, con «Aplicar filtros» y «Limpiar». Hace falta un helper
-  con el estado editado y el aplicado.
-  - Con muchos filtros, agrupados por tema (registro, expediente, fechas…), y los menos usados tras «Más filtros (N)».
-  - De selección múltiple, con la opción «Todos» o «Todas»: elegirla quita las demás, y elegir otra quita «Todos».
-  - Pueden tener un valor por defecto (por ejemplo, solo los estados en trámite, sin los finales). El estado inicial
-    lo dice el DF.
 - **El histórico en un modal**, con las mismas columnas y el mismo formato que el listado: el identificador como
   enlace a su ficha, buscador y paginación.
 - **Colores de los estados**, los mismos en el listado y en la ficha, por grupos:
@@ -417,9 +404,6 @@ genéricos (expediente, lote, registro). Es otro pendiente que el del repertorio
 
 ### 4.4 Modales y formularios
 
-- **Ventanas de creación** algo más anchas (MEDIUM_PLUS), con los campos en bloques distinguibles: título más grande con
-  su icono y una línea que separa un bloque de otro; si no, el título parece un campo más. Dos campos cortos que
-  caben (el expediente y el lote), en la misma línea.
 - **Botón principal desactivado** hasta que están los obligatorios, en todos los formularios y modales. El kit ya
   admite `refreshAfter: "KEYPRESS"` (se activa sin salir del campo); falta la regla en `design-rules.md` y las
   plantillas.
@@ -434,31 +418,11 @@ genéricos (expediente, lote, registro). Es otro pendiente que el del repertorio
 
 ### 4.5 La ficha y la tarea de un registro
 
-- **Ficha y tarea, la misma estructura y el mismo ancho.** La sección Acciones solo está en la tarea, que se abre desde
-  la bandeja. La ficha lleva un enlace a la tarea para quien la tiene asignada.
-- **La cabecera:**
-  - una banda con la ficha del estado (su color y su icono, como en el listado), la tarea en curso y, a la derecha, los
-    botones de la cabecera (por ejemplo, «Cancelar»), visibles solo para quien puede usarlos;
-  - debajo, una tarjeta con los datos generales de solo lectura en dos bloques distinguibles, el del registro y el de su
-    entidad asociada (el expediente), y la línea de progreso a todo el ancho;
-  - sin migas de pan, sin datos repetidos en la cabecera y en las secciones, sin subtítulos que no aporten, y sin un
-    dato que hoy tiene un solo valor (el tipo).
-
-  Lo que el usuario marca o edita va en su sección, no en la cabecera. En el caso real se probó también una tarjeta
-  lateral plegable con los datos generales, y se descartó porque quitaba ancho a las secciones.
 - **La línea de progreso:**
   - las fases son las tareas del flujo, con un paso final «Finalizado», y se nombran por lo que hace el paso, no por el
     sistema con el que se comunica;
   - un paso opcional (una revisión previa) solo aparece en los registros que han pasado por él: dos líneas de progreso
     con `showWhen`, con y sin ese paso.
-- **Secciones desplegables**, como las de los BPM de algunos clientes. En el caso real se hicieron en el script del
-  proyecto, con dos tarjetas y una variable por sección; hace falta un helper:
-  - el título en el color de la marca, con su icono y el chevron; cerrada, solo el texto va en color, no la línea
-    entera;
-  - abierta, la barra decorativa a la izquierda;
-  - dentro, cada bloque en blanco con borde sobre el fondo gris de la sección;
-  - las acciones de la sección («Añadir comentario», «Nueva consulta») en la banda del título, solo con la sección
-    abierta.
 - **Una sección con muchos datos**, agrupada en subsecciones, cada una con su título e icono:
   - las que están en la misma fila, con la misma altura; crece solo la que enseña un aviso mientras lo enseña;
   - las partes de una subsección, con un fondo algo más gris que la subsección;
@@ -468,8 +432,6 @@ genéricos (expediente, lote, registro). Es otro pendiente que el del repertorio
   - un campo que casi nunca cambia (una ruta de red) se ve como un campo de texto, no como texto plano, con su
     «Editar»;
   - el asterisco de obligatorio se ve también en lectura.
-- **Las tarjetas de datos de solo lectura:** la etiqueta en negrita a la izquierda y el valor a la derecha, alineados en
-  columna.
 - **Botones en su sección.** Una acción que produce algo de una sección (generar un documento) va en esa sección,
   visible aunque esté desactivada, con un aviso que dice qué falta para activarla. Si el documento generado entra solo
   en la tabla, no hace falta otro botón ni elegir su etiqueta.

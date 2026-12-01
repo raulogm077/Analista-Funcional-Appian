@@ -322,6 +322,11 @@ def validate(spec, brand=None, spec_dir=None):
                 rep.warn(here, f"botón SOLID con color {c}: el patrón de marca usa {primary} para la acción principal (las destructivas van en GHOST + NEGATIVE)")
         if t in ("a!textField", "a!paragraphField", "a!dropdownField", "a!dateField", "a!integerField", "a!floatingPointField", "a!decimalField") and node.get("labelPosition") == "ADJACENT" and not node.get("readOnly"):
             rep.warn(here, "campo editable con labelPosition ADJACENT: el patrón usa ABOVE en formularios")
+        for k in ("showWhen", "disabled", "required", "readOnly"):
+            v = node.get(k)
+            if isinstance(v, str) and re.search(r"\|\s*(?:map:\w+|[a-z]+)\b", v):
+                rep.err(here, f"{k} con un filtro («|map:…», «|date»…): el prototipo no lo evalúa y la condición falla. "
+                              "Compara con el valor (rv!record.estado = \"Activo\") o calcúlalo en los datos")
         act = node.get("$action")
         for a in (act if isinstance(act, list) else [act] if act else []):
             for kind in ("goto", "dialog"):
@@ -1079,6 +1084,19 @@ def check_ux(spec, rep):
                 issues[path].append(msg)
         if s.get("id") not in reach and not s.get("$uxIgnore"):
             add(where, "no se llega a esta pantalla: ninguna página, $action (goto o dialog), acción de registro, enlace a registro ni tarea la abre")
+        tb = (s.get("interface") or {}).get("titleBar") if isinstance(s.get("interface"), dict) else None
+        if st == "dialog" and not (isinstance(tb, dict) and tb.get("stampIcon")) and not s.get("$uxIgnore"):
+            add(where, "diálogo sin icono en el título: dialog(…, icon=\"plus\") pone el sello con el icono de la acción "
+                       "(a!headerTemplateSimple con stampIcon, guía §9)")
+        muertos = _sin_accion(s.get("interface") or s.get("views"))
+        if muertos and not s.get("$uxIgnore"):
+            mas = f" y {len(muertos) - 6} más" if len(muertos) > 6 else ""
+            add(where, f"{len(muertos)} botones o enlaces sin acción ({', '.join(muertos[:6])}{mas}): en la demo se pulsan y no "
+                       "pasa nada. Cada uno abre su diálogo o pantalla ($action), cambia algo (saveInto) o va desactivado "
+                       "(disabled) con un $note que diga por qué (guía §5)")
+        for ruta in _filtros_con_grid(s.get("interface") or s.get("views"), where):
+            add(ruta, "los filtros están en la misma tarjeta que el grid: van en su propia tarjeta plegable encima "
+                      "(filter_card) y la búsqueda, encima del grid (search_bar) (guía §7.1)")
         if st == "record":
             views = s.get("views") or []
             if len(views) > 7:
@@ -1093,6 +1111,58 @@ def check_ux(spec, rep):
         pos = {p: i for i, p in enumerate(order)}
         for path in sorted(issues, key=lambda p: pos.get(p, len(pos))):
             rep.warn(path, UX + "; ".join(issues[path]))
+
+
+def _sin_accion(o):
+    """Botones y enlaces que no hacen nada en el prototipo: sin $action ni saveInto y sin desactivar."""
+    out = []
+
+    def walk(n, texto=None):
+        if isinstance(n, dict):
+            t = n.get("type")
+            if t in ("a!buttonWidget", "a!dynamicLink") and not n.get("$action") and not n.get("saveInto") \
+                    and n.get("disabled") in (None, False) and not n.get("$uxIgnore"):
+                out.append(f"«{n.get('label') or texto or 'enlace'}»")
+            if isinstance(n.get("link"), dict):   # el enlace de un texto o de un icono: se nombra por su texto
+                walk(n["link"], n.get("text") if isinstance(n.get("text"), str) else n.get("altText"))
+            for k, v in n.items():
+                if not k.startswith("$") and k != "link":
+                    walk(v)
+        elif isinstance(n, list):
+            for v in n:
+                walk(v)
+    walk(o)
+    return out
+
+
+FILTRO_TIPOS = ("a!dropdownField", "a!multipleDropdownField", "a!checkboxField", "a!radioButtonField", "a!dateField")
+
+
+def _filtros_con_grid(o, where):
+    """Tarjetas que llevan un grid y, en sus contenidos directos, una fila de dos o más desplegables (los filtros)."""
+    out = []
+
+    def fila_de_filtros(n):
+        if not isinstance(n, dict) or n.get("type") != "a!columnsLayout":
+            return False
+        tipos = [c.get("type") for col in n.get("columns") or [] if isinstance(col, dict)
+                 for c in col.get("contents") or [] if isinstance(c, dict)]
+        return sum(t in FILTRO_TIPOS for t in tipos) >= 2
+
+    def walk(n, path):
+        if isinstance(n, dict):
+            if n.get("type") == "a!cardLayout":
+                hijos = [c for c in n.get("contents") or [] if isinstance(c, dict)]
+                if any(c.get("type") == "a!gridField" for c in hijos) and any(fila_de_filtros(c) for c in hijos):
+                    out.append(path)
+            for k, v in n.items():
+                if not k.startswith("$"):
+                    walk(v, f"{path}.{k}")
+        elif isinstance(n, list):
+            for i, v in enumerate(n):
+                walk(v, f"{path}[{i}]")
+    walk(o, where)
+    return out
 
 
 def ux_summary(rep):

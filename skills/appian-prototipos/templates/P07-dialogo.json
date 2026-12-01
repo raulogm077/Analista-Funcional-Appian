@@ -9,7 +9,12 @@
  "$dialogWidth": "NARROW",
  "interface": {
   "type": "a!formLayout",
-  "titleBar": "Editar expediente {rv!record.codigo}",
+  "titleBar": {
+   "type": "a!headerTemplateSimple",
+   "title": "Editar expediente {rv!record.codigo}",
+   "stampIcon": "pencil",
+   "stampColor": "ACCENT"
+  },
   "contentsWidth": "FULL",
   "contents": [
    {

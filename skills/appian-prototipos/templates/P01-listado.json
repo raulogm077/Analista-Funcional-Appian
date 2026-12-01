@@ -6,7 +6,28 @@
  "req": [
   "RF-LIST"
  ],
- "$note": "P01: cabecera con la acción principal + grid en una card: ≤7 columnas consolidadas (código + título en la 1.ª, enlace a la ficha), cifras a la derecha, estado como tag (en grids solo atención y negativo llevan color), filtros de usuario y búsqueda. Con asistente de datos: ai_side_pane (references/bloques.md). Página del site: si basta con buscar, filtrar y abrir la ficha, en Appian es una página de tipo Record List (la lista configurada en el record type, con sus filtros, búsqueda, exportación y acciones de lista), no una interfaz (BP 09 §1.3); el prototipo la pinta igual y app.json no declara el tipo de página.",
+ "$note": "P01: cabecera con la acción principal; los filtros, en su propia tarjeta plegable encima (filter_card: editados y aplicados, «Aplicar filtros» y «Limpiar», valor por defecto y «Más filtros»); la búsqueda, encima del grid (search_bar); el grid en su card: ≤7 columnas consolidadas (código + título en la 1.ª, enlace a la ficha), cifras a la derecha, estado como tag (en grids solo atención y negativo llevan color). Con asistente de datos: ai_side_pane (references/bloques.md). En Appian: una interfaz con variables locales para los filtros; si basta con buscar y hasta 4 filtros sin valor por defecto, una página de tipo Record List con sus filtros de usuario (BP 09 §1.3).",
+ "local": {
+  "local!q": null,
+  "local!verFiltros": false,
+  "local!masFiltros": false,
+  "local!fEstadoE": [
+   "Borrador",
+   "En tramitación",
+   "Pendiente de aprobación"
+  ],
+  "local!fEstado": [
+   "Borrador",
+   "En tramitación",
+   "Pendiente de aprobación"
+  ],
+  "local!fTipoE": [],
+  "local!fTipo": [],
+  "local!fUnidadE": [],
+  "local!fUnidad": [],
+  "local!fRespE": [],
+  "local!fResp": []
+ },
  "interface": {
   "type": "a!headerContentLayout",
   "backgroundColor": "TRANSPARENT",
@@ -73,6 +94,345 @@
     "shape": "SEMI_ROUNDED",
     "padding": "STANDARD",
     "contents": [
+     {
+      "type": "a!richTextDisplayField",
+      "labelPosition": "COLLAPSED",
+      "value": [
+       {
+        "type": "a!richTextIcon",
+        "icon": "filter",
+        "color": "ACCENT"
+       },
+       " ",
+       {
+        "type": "a!richTextItem",
+        "text": "Filtros",
+        "link": {
+         "type": "a!dynamicLink",
+         "saveInto": [
+          {
+           "type": "a!save",
+           "target": "local!verFiltros",
+           "value": "{not(local!verFiltros)}"
+          }
+         ]
+        },
+        "linkStyle": "STANDALONE",
+        "style": "STRONG"
+       },
+       " ",
+       {
+        "type": "a!richTextIcon",
+        "icon": "chevron-down",
+        "color": "SECONDARY",
+        "showWhen": "not(local!verFiltros)"
+       },
+       {
+        "type": "a!richTextIcon",
+        "icon": "chevron-up",
+        "color": "SECONDARY",
+        "showWhen": "local!verFiltros"
+       }
+      ],
+      "marginBelow": "NONE"
+     },
+     {
+      "type": "a!sectionLayout",
+      "showWhen": "local!verFiltros",
+      "marginAbove": "STANDARD",
+      "marginBelow": "NONE",
+      "contents": [
+       {
+        "type": "a!columnsLayout",
+        "alignVertical": "BOTTOM",
+        "marginBelow": "STANDARD",
+        "stackWhen": [
+         "PHONE",
+         "TABLET_PORTRAIT"
+        ],
+        "columns": [
+         {
+          "type": "a!columnLayout",
+          "contents": [
+           {
+            "type": "a!multipleDropdownField",
+            "label": "Estado",
+            "placeholder": "Todos",
+            "choiceLabels": [
+             "Borrador",
+             "En tramitación",
+             "Pendiente de aprobación",
+             "Aprobado",
+             "Cerrado",
+             "Rechazado"
+            ],
+            "choiceValues": [
+             "Borrador",
+             "En tramitación",
+             "Pendiente de aprobación",
+             "Aprobado",
+             "Cerrado",
+             "Rechazado"
+            ],
+            "value": "local!fEstadoE",
+            "saveInto": "local!fEstadoE"
+           }
+          ]
+         },
+         {
+          "type": "a!columnLayout",
+          "contents": [
+           {
+            "type": "a!multipleDropdownField",
+            "label": "Tipo",
+            "placeholder": "Todos",
+            "choiceLabels": [
+             "Obra",
+             "Servicio",
+             "Suministro"
+            ],
+            "choiceValues": [
+             "Obra",
+             "Servicio",
+             "Suministro"
+            ],
+            "value": "local!fTipoE",
+            "saveInto": "local!fTipoE"
+           }
+          ]
+         },
+         {
+          "type": "a!columnLayout",
+          "contents": [
+           {
+            "type": "a!multipleDropdownField",
+            "label": "Unidad",
+            "placeholder": "Todos",
+            "choiceLabels": [
+             "NOR",
+             "SUR",
+             "EST",
+             "OES",
+             "SSCC"
+            ],
+            "choiceValues": [
+             "NOR",
+             "SUR",
+             "EST",
+             "OES",
+             "SSCC"
+            ],
+            "value": "local!fUnidadE",
+            "saveInto": "local!fUnidadE"
+           }
+          ]
+         },
+         {
+          "type": "a!columnLayout",
+          "contents": []
+         }
+        ]
+       },
+       {
+        "type": "a!richTextDisplayField",
+        "labelPosition": "COLLAPSED",
+        "value": [
+         {
+          "type": "a!richTextItem",
+          "text": "Más filtros (1)",
+          "link": {
+           "type": "a!dynamicLink",
+           "saveInto": [
+            {
+             "type": "a!save",
+             "target": "local!masFiltros",
+             "value": "{not(local!masFiltros)}"
+            }
+           ]
+          },
+          "linkStyle": "STANDALONE",
+          "style": "STRONG"
+         },
+         " ",
+         {
+          "type": "a!richTextIcon",
+          "icon": "chevron-down",
+          "color": "ACCENT",
+          "showWhen": "not(local!masFiltros)"
+         },
+         {
+          "type": "a!richTextIcon",
+          "icon": "chevron-up",
+          "color": "ACCENT",
+          "showWhen": "local!masFiltros"
+         }
+        ],
+        "marginBelow": "STANDARD"
+       },
+       {
+        "type": "a!columnsLayout",
+        "alignVertical": "BOTTOM",
+        "marginBelow": "STANDARD",
+        "stackWhen": [
+         "PHONE",
+         "TABLET_PORTRAIT"
+        ],
+        "columns": [
+         {
+          "type": "a!columnLayout",
+          "contents": [
+           {
+            "type": "a!multipleDropdownField",
+            "label": "Responsable",
+            "placeholder": "Todos",
+            "choiceLabels": [
+             "Javier García Ruiz",
+             "María López Arranz",
+             "Rocío Sánchez Vidal"
+            ],
+            "choiceValues": [
+             "Javier García Ruiz",
+             "María López Arranz",
+             "Rocío Sánchez Vidal"
+            ],
+            "value": "local!fRespE",
+            "saveInto": "local!fRespE"
+           }
+          ]
+         },
+         {
+          "type": "a!columnLayout",
+          "contents": []
+         },
+         {
+          "type": "a!columnLayout",
+          "contents": []
+         },
+         {
+          "type": "a!columnLayout",
+          "contents": []
+         }
+        ],
+        "showWhen": "local!masFiltros"
+       },
+       {
+        "type": "a!buttonArrayLayout",
+        "align": "END",
+        "marginBelow": "NONE",
+        "buttons": [
+         {
+          "type": "a!buttonWidget",
+          "label": "Limpiar",
+          "style": "OUTLINE",
+          "color": "SECONDARY",
+          "size": "SMALL",
+          "icon": "eraser",
+          "saveInto": [
+           {
+            "type": "a!save",
+            "target": "local!fEstadoE",
+            "value": [
+             "Borrador",
+             "En tramitación",
+             "Pendiente de aprobación"
+            ]
+           },
+           {
+            "type": "a!save",
+            "target": "local!fEstado",
+            "value": [
+             "Borrador",
+             "En tramitación",
+             "Pendiente de aprobación"
+            ]
+           },
+           {
+            "type": "a!save",
+            "target": "local!fTipoE",
+            "value": []
+           },
+           {
+            "type": "a!save",
+            "target": "local!fTipo",
+            "value": []
+           },
+           {
+            "type": "a!save",
+            "target": "local!fUnidadE",
+            "value": []
+           },
+           {
+            "type": "a!save",
+            "target": "local!fUnidad",
+            "value": []
+           },
+           {
+            "type": "a!save",
+            "target": "local!fRespE",
+            "value": []
+           },
+           {
+            "type": "a!save",
+            "target": "local!fResp",
+            "value": []
+           }
+          ]
+         },
+         {
+          "type": "a!buttonWidget",
+          "label": "Aplicar filtros",
+          "style": "OUTLINE",
+          "color": "ACCENT",
+          "size": "SMALL",
+          "icon": "filter",
+          "saveInto": [
+           {
+            "type": "a!save",
+            "target": "local!fEstado",
+            "value": "{local!fEstadoE}"
+           },
+           {
+            "type": "a!save",
+            "target": "local!fTipo",
+            "value": "{local!fTipoE}"
+           },
+           {
+            "type": "a!save",
+            "target": "local!fUnidad",
+            "value": "{local!fUnidadE}"
+           },
+           {
+            "type": "a!save",
+            "target": "local!fResp",
+            "value": "{local!fRespE}"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "marginBelow": "STANDARD"
+   },
+   {
+    "type": "a!cardLayout",
+    "style": "NONE",
+    "showBorder": false,
+    "showShadow": true,
+    "shape": "SEMI_ROUNDED",
+    "padding": "STANDARD",
+    "contents": [
+     {
+      "type": "a!textField",
+      "label": "Buscar",
+      "labelPosition": "COLLAPSED",
+      "placeholder": "Buscar por código o título",
+      "value": "local!q",
+      "saveInto": "local!q",
+      "refreshAfter": "KEYPRESS",
+      "marginBelow": "STANDARD"
+     },
      {
       "type": "a!gridField",
       "labelPosition": "COLLAPSED",
@@ -169,13 +529,8 @@
         "width": "NARROW_PLUS"
        }
       ],
-      "showSearchBox": true,
+      "$filter": "and(or(a!isNullOrEmpty(local!q), search(local!q, fv!row.codigo) > 0, search(local!q, fv!row.titulo) > 0), or(a!isNullOrEmpty(local!fEstado), contains(local!fEstado, fv!row.estado)), or(a!isNullOrEmpty(local!fTipo), contains(local!fTipo, fv!row.tipo)), or(a!isNullOrEmpty(local!fUnidad), contains(local!fUnidad, fv!row.unidad)), or(a!isNullOrEmpty(local!fResp), contains(local!fResp, fv!row.responsable)))",
       "showExportButton": true,
-      "userFilters": [
-       "recordType!EXP Expediente.filters.estado",
-       "recordType!EXP Expediente.filters.tipo",
-       "recordType!EXP Expediente.filters.unidad"
-      ],
       "initialSorts": [
        {
         "type": "a!sortInfo",
