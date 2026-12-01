@@ -56,7 +56,8 @@ inventario no va en el DF; sirve para el repaso del §9.
   4. cómo se ven y se abren las secciones (desplegables, pestañas, todas a la vista) y **cuál está abierta por
      defecto** al entrar en la ficha y en la tarea; si se recuerda la última abierta;
   5. el banner o el aspecto del registro en un estado final (cancelado, finalizado: en modo consulta).
-  Lo propio de cada sección va en su pantalla, no aquí.
+  Lo propio de cada sección va en su pantalla, no aquí ni en las reglas comunes del flujo, que solo dicen lo que cambia
+  el estado, el paso o la tarea («Lógica general del flujo» de `df-cliente-plantilla.md`).
 - **La ficha y la tarea son pantallas distintas.** La ficha de un registro es para consultarlo: se abre desde el
   listado y no lleva acciones de flujo. Lo que se hace en un paso (editar los datos del paso, elegir la acción que lo
   hace avanzar) va en la tarea, que se abre desde la bandeja de tareas. Una sección «Acciones» solo existe en la tarea.

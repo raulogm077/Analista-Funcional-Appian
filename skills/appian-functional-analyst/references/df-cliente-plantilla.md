@@ -185,6 +185,19 @@ resolución, y termina con la solicitud autorizada, denegada o archivada.
   - las acciones que están en todos los pasos (guardar la información, consultar a otro usuario);
   - lo que corta el flujo desde cualquier paso: cancelar, pausar y reanudar, volver atrás;
   - lo que se muestra o se exige igual en todas las tareas.
+- **Solo lo que mueve el flujo.** La prueba: ¿cambia el estado, el paso, la tarea o quién la tiene, o lo que se puede
+  hacer en un paso? Si no, no es una regla común, aunque valga en varias pantallas. **No van aquí**:
+  - lo que pasa dentro de una sección o pestaña de un registro (documentos, comentarios, comunicaciones, planificación,
+    presupuesto, alertas que se ven en una sección): va en la pantalla de esa sección, en 2.3;
+  - cómo se editan los datos del registro, qué se ve en la cabecera o qué sección está abierta: en la pantalla
+    «<Registro> – Estructura general»;
+  - listados, búsqueda, filtros, columnas y exportación: en la pantalla de cada listado; si son iguales en todos, en el
+    primero, y los demás lo citan por su nombre («igual que en la pantalla "Bandeja de solicitudes"»);
+  - quién ve qué: en la matriz de 2.4.1; el formato de los correos y sus remitentes: en 2.4.2; datos maestros y
+    configuración: en sus pantallas.
+
+  Si una sección cambia el flujo (un documento obligatorio para avanzar, una consulta que pausa el plazo), la regla común
+  dice solo eso, en una viñeta, y remite a la pantalla de la sección para lo demás.
 - **Una regla por `##### Regla común n · Título`**. El título dice lo que regula, con el nombre de la acción si es una
   («Cancelar la solicitud»). En el Word, la primera columna lleva «REGLA COMÚN n» y, debajo, su título en mayúsculas; la
   segunda, solo su texto.

@@ -85,8 +85,9 @@ la redacción va un paso:
 1. **El esqueleto de lo vigente**, `notas/00-esqueleto.md`, desde todas las notas (tú o un agente): los roles; los
    estados; las actividades con su ACT, su rol y cada acción con su nombre exacto y el estado al que lleva; las
    pantallas por área con su nombre exacto (también los modales y las secciones de cada registro); las reglas comunes
-   con su título; los correos con su NOT y su nombre; las contradicciones con la decisión que vale y su cita. Cada cambio
-   de criterio, ya como fila D de `decisiones.md`.
+   con su título, solo las que mueven el flujo (lo de una sección va con su pantalla); los correos con su NOT y su
+   nombre; las contradicciones con la decisión que vale y su cita. Cada cambio de criterio, ya como fila D de
+   `decisiones.md`.
 2. **La redacción repartida**: un agente para 1, 2.1 y 2.2; uno por área de pantallas de 2.3; uno para 2.4 a 2.6. Cada
    uno lee el esqueleto, las notas que le tocan y `df-cliente-plantilla.md` (solo su sección), y escribe
    `analisis/partes/<n>.md` y sus filas de fuentes y de pendientes. **El esqueleto es el contrato**: los nombres de
