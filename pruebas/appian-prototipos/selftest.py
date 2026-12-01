@@ -816,7 +816,7 @@ def avisos_de_demo(tmp):
             "maps": {"m": {"*": "x"}}, "data": {"filas": {"recordType": "R Registro", "rows": [{"id": 1}]}},
             "screens": [{"id": "p", "title": "P", "type": "page", "pattern": "P01", "req": ["R1"], "local": {"local!a": None, "local!b": None},
                          "interface": {"type": "a!headerContentLayout", "contents": [
-                             {"type": "a!buttonArrayLayout", "buttons": [{"type": "a!buttonWidget", "label": "Nuevo flujo"},
+                             {"type": "a!buttonArrayLayout", "buttons": [{"type": "a!buttonWidget", "label": "Crear"},
                                                                          {"type": "a!buttonWidget", "label": "Abre", "$action": {"dialog": "d"}},
                                                                          {"type": "a!buttonWidget", "label": "Fuera", "disabled": True}]},
                              {"type": "a!richTextDisplayField", "value": [{"type": "a!richTextItem", "text": "Descargar", "link": {"type": "a!dynamicLink"}}],
@@ -830,7 +830,7 @@ def avisos_de_demo(tmp):
     (d / "app.json").write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")
     code, out = run([HERE / "validate.py", d / "app.json"])
     esperado = {"botón y enlace sin acción (y no los que la tienen o están desactivados)":
-                "2 botones o enlaces sin acción («Nuevo flujo», «Descargar»)" in out,
+                "2 botones o enlaces sin acción («Crear», «Descargar»)" in out,
                 "showWhen con «|map:», error": "showWhen con un filtro" in out and code == 1,
                 "filtros en la tarjeta del grid": "misma tarjeta que el grid" in out,
                 "diálogo sin icono": "diálogo sin icono" in out}
