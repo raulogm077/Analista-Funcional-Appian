@@ -57,16 +57,18 @@ método con datos ficticios; y las galerías HTML de `appian-prototipos/galerias
 - **Regresión por impacto: una prueba integrada en vivo.** La selección con el plugin cargado ya está validada en solo
   lectura tras corregir el criterio del «dado» (`evaluaciones.md`); falta un evolutivo real en `Pruebas-plugin` que la
   recorra con QA y Appian. [QA]
-- **Regresión por impacto: repetir la comparación con todas las cuentas.** La regla ya está en `cambios.md` §6 y en
-  `appian-qa` (`evaluaciones.md`). En C4 y C5 la completa ejecutó 21 de 23 guiones por la cuenta dem.gestor2 sin
-  sesión; cuando haya otra medida, con todas. [QA]
+- **Regresión por impacto: repetir la comparación con todas las cuentas y anotando las versiones.** dem.gestor2 no
+  tiene contraseña conocida ni sesión: la pone una persona antes de medir. Cada pasada anota `sail --version` y el commit
+  de `qa.py` en su fila de `evaluaciones.md` (en C4 y C5 no se anotaron). [QA · persona]
 - **Un fallo de QA se clasifica antes de reabrir su issue.** En C4, cinco guiones de FOR fallaron porque SAIL CLI
-  26.9.15 no deja enviar un formulario con un campo obligatorio vacío o con una validación, justo lo que esos guiones
+  (desde la 26.9.15) no deja enviar un formulario con un campo obligatorio vacío o con una validación, justo lo que esos guiones
   provocan para ver el mensaje; `qa.py repetir` devolvió a pendiente ISS-03 e ISS-06 de `formacion` sin que FOR
   tuviera ningún defecto. La rama `raul/estrategia-actualizaciones-appian` ya trae `RX_NO_ENVIADO` en `qa.py` para
   leer ese rechazo; al unirla, repetir esos cinco guiones (HU-01.2, 01.3, 01.4, 01.6 y 06.2) y comprobar que el
-  motivo lleva el mensaje esperado (el de HU-01.2 y HU-06.2 solo dice «required, and empty»). Resultado esperado: un
-  cambio de la herramienta no reabre issues que no tienen defecto. [QA · con la rama de actualizaciones]
+  motivo lleva el mensaje esperado: el de HU-01.2 y HU-06.2 solo dice «required, and empty», así que con esa rama
+  seguirán fallando y reabriendo ISS-03 e ISS-06; quien hace el QA decide si su guion espera el motivo de SAIL CLI o
+  se mira a mano. Resultado esperado: un cambio de la herramienta no reabre issues sin defecto, comprobado al repetir.
+  [QA · con la rama de actualizaciones]
 - **Renovar las sesiones de SAIL de las cuentas de prueba sin improvisar.** En la campaña tres sesiones dejaron de
   valer y el QA se paró a la espera de la persona. `qa.py sesiones` da por buena una sesión caducada (solo mira que
   exista su fichero) y el fallo se ve a mitad de `repetir`; la orden que da `como_entrar` no se teclea tal cual en
@@ -78,7 +80,7 @@ método con datos ficticios; y las galerías HTML de `appian-prototipos/galerias
   Resultado esperado: una sesión que no vale se ve antes de empezar y se renueva con una orden, sin que la contraseña
   pase por la IA ni por el historial. Hechos de la prueba: por qué caducaron no se sabe (`dem.gestor2` aguantó tres
   días sin uso); con una cuenta creada por `createUser` con `temporaryPassword: true`, `sail login` falla (Appian redirige a
-  `setpassword`; una medida, sin probar después del cambio); el paquete 26.9.15 no trae `lcp-login` (visto en el
+  `setpassword`; una medida; con la contraseña nueva que puso una persona el 24-nov entró); el paquete 26.9.15 no trae `lcp-login` (visto en el
   disco; el login de `sail` por navegador no se ha probado con esta versión). Toca la misma skill que T3 del diseño de actualizaciones: se hace con él o antes, no dos veces.
   [QA · Raúl decide]
 - **Publicar una versión.** Antes, las siete combinaciones de sistema y Python (Actions → Pruebas → Run workflow) y

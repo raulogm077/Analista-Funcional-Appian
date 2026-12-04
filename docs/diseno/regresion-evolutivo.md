@@ -20,6 +20,9 @@ la fecha de fin pasaba el guion antiguo).
 - **Cuánto selecciona cruzar por objeto, en este proyecto.** EV-02 solo cambiaba un filtro de `FOR Solicitud`. Elegir
   los criterios de EV-01 cuyas issues comparten objeto con EV-02 selecciona 27 de 29: aquí un record type central lo
   comparte casi todo. Una aplicación modular puede dar otra cifra; no se ha medido.
+> Aplicado el 24-nov tras C4 y C5 (`evaluaciones.md`): la regla está en `cambios.md` §6. Las cifras de este documento
+> son del análisis del 6-nov; C4 midió la completa en 465 s y C5 en 356 s.
+
 - **Cuánto cuesta repetir todo.** Los 23 guiones de EV-01 suman 318 s en su último `resultado.json` (unos 5 minutos de
   ejecución, sin IA). No incluye entrar con cada cuenta ni preparar datos, y no es tiempo de pared medido. Criterios
   (29) y guiones (23) no son la misma población: algunos criterios no tienen guion.
