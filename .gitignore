@@ -3,3 +3,4 @@ __pycache__/
 *.plugin
 .claude/
 .obsidian/
+floorplan/

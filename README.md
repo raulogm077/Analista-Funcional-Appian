@@ -121,7 +121,7 @@ como `.eml` (Archivo → Guardar como) o PDF.
   desarrollo (`docs/`, `pruebas/`, `CLAUDE.md`, `CLAUDE.local.md`, `.github/`, `.claude/`), ni `.git`, cachés u otros
   `.plugin`. Lo hace `python3 pruebas/empaquetar.py`, también en Windows (lo deja junto a la carpeta del repositorio), o
   esta orden:
-  `zip -r appian-analisis-funcional.plugin . -x ".git/*" ".github/*" ".claude/*" "docs/*" "pruebas/*" "CLAUDE.md" "CLAUDE.local.md" "*__pycache__*" "*.pytest_cache*" "*.plugin"`
+  `zip -r appian-analisis-funcional.plugin . -x ".git/*" ".github/*" ".claude/*" "docs/*" "pruebas/*" "CLAUDE.md" "CLAUDE.local.md" "floorplan/*" "*__pycache__*" "*.pytest_cache*" "*.plugin"`
 
 **Retirar las skills sueltas**: si alguien tenía instalada como skill independiente una del plugin
 (`appian-functional-analyst`, `appian-best-practices`, `appian-reverse-engineering` o `appian-prototipos-<cliente>`, hoy
