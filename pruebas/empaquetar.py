@@ -4,7 +4,8 @@
   python3 pruebas/empaquetar.py [-o <ruta del .plugin>]
 
 Lleva lo mismo que la orden zip del README, porque usa la misma lista que comprueba comprobar_plugin.py
-(NO_VAN_EN_EL_PAQUETE, CACHES y los *.plugin): sin .git, .github/, .claude/, docs/, pruebas/, CLAUDE.md ni cachés.
+(NO_VAN_EN_EL_PAQUETE, CACHES y los *.plugin): sin .git, .github/, .claude/, docs/, pruebas/, CLAUDE.md,
+floorplan/, los ficheros de trabajo de EGM ni cachés.
 Funciona igual en Windows, donde no suele haber zip. Por defecto deja el paquete al lado de la carpeta del repositorio,
 fuera de ella: no se versiona.
 """
