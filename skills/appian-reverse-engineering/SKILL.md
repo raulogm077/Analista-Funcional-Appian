@@ -25,7 +25,7 @@ uv run --no-project --python ">=3.10" --with "mcp>=1.2,<2" python "<skill>/scrip
 python3 "<skill>/scripts/build_model.py" <salida>
 ```
 
-`uv` ya es requisito del Dev MCP; `--no-project` evita que adopte el `pyproject.toml` que pueda haber en la carpeta del usuario, y `--python ">=3.10"`, que elija un Python más antiguo que el que pide `mcp`. `doctor`, `apps` y `plan` admiten `--json` (salida legible por máquina). Códigos de salida en la cabecera de `devmcp_extract.py`. En Windows, `python` en vez de `python3`.
+`uv` ya es requisito del Dev MCP; `--no-project` evita que adopte el `pyproject.toml` que pueda haber en la carpeta del usuario, y `--python ">=3.10"`, que elija un Python más antiguo que el que pide `mcp`. `doctor`, `apps` y `plan` admiten `--json` (salida legible por máquina). Códigos de salida en la cabecera de `devmcp_extract.py`. En Windows, `python` (o `py -3`, si `python` no arranca) en vez de `python3`.
 
 ## Requisitos
 

@@ -9,7 +9,7 @@ Plantea cómo debería estar hecha una aplicación Appian que ya existe, entera 
 la ingeniería inversa. Un solo documento, `refactorizacion/propuesta.md`: qué está mal hecho y por qué, cómo debería
 estar, cómo se pasa de lo que hay a lo nuevo y qué falta por decidir.
 
-`<skill>` es la carpeta de este fichero y `<p>`, la del proyecto. En Windows, `python` en vez de `python3`.
+`<skill>` es la carpeta de este fichero y `<p>`, la del proyecto. En Windows, `python` (o `py -3`, si `python` no arranca) en vez de `python3`.
 
 ## Qué hace y qué no
 
