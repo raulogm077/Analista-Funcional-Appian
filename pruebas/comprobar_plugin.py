@@ -102,7 +102,11 @@ MARCA = re.compile(r"^brand-.+\.json$", re.I)
 # (icons.json) y sus fuentes (fonts/*.woff2) no son imágenes con esos nombres.
 LOGO = re.compile(r"^(logo(tipo)?|isotipo|imagotipo|s[ií]mbolo|symbol)([-_.]|$)", re.I)
 IMAGENES = (".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico")
-NO_VAN_EN_EL_PAQUETE = (".git", ".github", ".claude", "docs", "pruebas", "CLAUDE.md", "CLAUDE.local.md")
+# Las herramientas para desarrollar el plugin (CLAUDE.md) dejan su trabajo en la raíz: floorplan/ y los ficheros de EGM.
+TRABAJO_EGM = ("design_draft.md", "concepts_brief.md", "discussion_summary.md", "comprehension_report.md", "consolidated_review_report.md",
+               "critic_report.md", "goldfish_review_report.md", "implementation_readiness_report.md", "intermediate_zoom_out_report.md", "zoom_out_report.md")
+NO_VAN_EN_EL_PAQUETE = (".git", ".github", ".claude", "docs", "pruebas", "CLAUDE.md", "CLAUDE.local.md", "floorplan",
+                        *TRABAJO_EGM)
 # La marca de inferido es 🔶 en todas las skills (la del analista); el círculo azul era la de ingeniería inversa. Se
 # mira en los textos que escriben marcas: documentos, plantillas, scripts y datos.
 MARCA_ANTIGUA = "\U0001F535"

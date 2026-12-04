@@ -29,3 +29,11 @@ Repositorio único del plugin. Todo hilo, en la nube o en el equipo de Raúl, pa
 - Nada del cliente en el repositorio: los ejemplos son ficticios y las transcripciones o salidas reales no se suben.
 - Commits en español. La versión va en `.claude-plugin/plugin.json` y en la primera fila de versiones del README.
 - El paquete `.plugin` se genera para entregarlo; no se versiona.
+
+## Herramientas para desarrollar el plugin
+
+No forman parte del plugin: no van en `skills/` ni en el paquete, y cada uno las instala en su equipo, solo para esta carpeta (`.claude/` no se sube). Son opcionales; el trabajo descrito arriba no depende de ellas.
+
+- **EGM** (`google/elephant-goldfish-model`): diseñar un cambio del plugin en `docs/diseno/` y que lo revisen agentes sin el contexto de la conversación antes de tocar las skills; también para revisar el texto de un `SKILL.md` o de una referencia. No necesita `egm-bootstrap`: el contexto ya está en este fichero, en cada `SKILL.md` y sus referencias, y los revisores leen ellos mismos los ficheros que cita el documento. El diseño se guarda en `docs/diseno/`, no en el `docs/designs/` que propone, y sus ficheros de trabajo en la raíz (`design_draft.md`, `concepts_brief.md`, los `*_report.md`…) se borran al terminar; ni se suben ni van en el paquete. Sus `README.md` por carpeta (`egm-bootstrap`) no se escriben en el repositorio: si hacen falta, se generan en una copia fuera de él (la carpeta temporal de la sesión), se leen y se llevan a su sitio solo los hallazgos.
+- **floorplan** (`haydenschmitty/floorplan`): el mapa del plugin (skills, scripts, referencias y quién usa a quién) para orientarse y ver a qué afecta un cambio antes de hacerlo. Deja `floorplan/` en la raíz, que ni se sube ni va en el paquete.
+- **stack-diagram**: diagramas de cómo encaja el plugin con Claude Code, el Dev MCP, SAIL CLI y Appian, para el README o una presentación. No sustituye a `appian-diagramas-bpmn`, la skill del plugin para los procesos del cliente.

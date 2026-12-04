@@ -118,10 +118,11 @@ como `.eml` (Archivo → Guardar como) o PDF.
 - **Claude, para una organización**: un administrador publica el fichero `appian-analisis-funcional.plugin` para la
   organización y cada persona lo instala desde el catálogo de plugins; también se puede instalar a título personal
   abriendo el `.plugin` en una conversación. El `.plugin` es la carpeta del plugin comprimida en zip, sin lo de
-  desarrollo (`docs/`, `pruebas/`, `CLAUDE.md`, `CLAUDE.local.md`, `.github/`, `.claude/`), ni `.git`, cachés u otros
+  desarrollo (`docs/`, `pruebas/`, `CLAUDE.md`, `CLAUDE.local.md`, `.github/`, `.claude/`, `floorplan/` y los ficheros de
+  trabajo de EGM), ni `.git`, cachés u otros
   `.plugin`. Lo hace `python3 pruebas/empaquetar.py`, también en Windows (lo deja junto a la carpeta del repositorio), o
   esta orden:
-  `zip -r appian-analisis-funcional.plugin . -x ".git/*" ".github/*" ".claude/*" "docs/*" "pruebas/*" "CLAUDE.md" "CLAUDE.local.md" "*__pycache__*" "*.pytest_cache*" "*.plugin"`
+  `zip -r appian-analisis-funcional.plugin . -x ".git/*" ".github/*" ".claude/*" "docs/*" "pruebas/*" "CLAUDE.md" "CLAUDE.local.md" "floorplan/*" "design_draft.md" "concepts_brief.md" "discussion_summary.md" "comprehension_report.md" "consolidated_review_report.md" "critic_report.md" "goldfish_review_report.md" "implementation_readiness_report.md" "intermediate_zoom_out_report.md" "zoom_out_report.md" "*__pycache__*" "*.pytest_cache*" "*.plugin"`
 
 **Retirar las skills sueltas**: si alguien tenía instalada como skill independiente una del plugin
 (`appian-functional-analyst`, `appian-best-practices`, `appian-reverse-engineering` o `appian-prototipos-<cliente>`, hoy
