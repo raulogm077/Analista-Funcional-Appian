@@ -48,6 +48,8 @@ PATH como `sail`. Sin `requisitos.py` (copia suelta), sigue sin comprobar.
 
 - **Los escenarios**: `construccion/<U>/ISS-nn.feature`. Nada más del proyecto, salvo técnico §0 (abajo) y, en una
   unidad de solo consulta, la tabla de carga inicial de técnico §3: los datos que presuponen sus «dado», no el resto.
+- **En un evolutivo, la regresión por impacto**: la lista de guiones de otras unidades que le pasa quien construye, con lo
+  que cambió en una frase; nada de su análisis.
 - **El entorno y el site**: el host de desarrollo y el nombre del site en su URL (`/suite/sites/<site>`).
 - **Una cuenta local de Appian por rol** de los escenarios, en desarrollo. Si hace falta comprobar que alguien *no* ve
   algo de otro, dos cuentas del mismo rol.
@@ -81,10 +83,17 @@ Cada orden de SAIL CLI y de `qa.py` se espera en primer plano hasta que termina,
      hasta que dé lo mismo dos veces.
    Un escenario que no se ve en pantalla (lo que manda una integración, un proceso nocturno) no lleva guion: dilo, lo
    cubren los casos de prueba.
-3. **La unidad entera**: `python3 <skill>/scripts/qa.py repetir <p> <U>`. Escribe `qa/<U>/resultado.json`, y la issue de
+3. **La unidad entera**, si tiene guiones: `python3 <skill>/scripts/qa.py repetir <p> <U>`. Escribe `qa/<U>/resultado.json`, y la issue de
    cada escenario que falla vuelve a pendiente: `indice.py issues <p> <U>` de `appian-functional-analyst` lo enseña, y la
    da otra vez con `--siguiente`. Quien la corrige repite los guiones. Un fallo en el «dado» puede venir de otra issue,
-   la que construyó lo que se prepara: míralo antes de reabrir la del escenario.
+   la que construyó lo que se prepara: míralo antes de reabrir la del escenario. Un fallo que viene de SAIL CLI y no de
+   la aplicación (un envío que la herramienta ya no deja hacer) tampoco es un defecto de la issue: `qa.py` la deja
+   pendiente igual; dilo en la entrega como un bloqueo de la verificación, no como un fallo de la app, y no quites ni
+   cambies el guion para que pase.
+   **En un evolutivo**, además, la regresión por impacto: los guiones de otras unidades que recorren lo que cambia la
+   unidad (paso 4 del §6 de `cambios.md`, en `appian-functional-analyst`), con `qa.py repetir <p> <otra U>
+   --escenario …`. Si la unidad no tiene escenarios propios, no se le escriben guiones: los pasos 2 y 3 no van, solo
+   esa regresión.
 4. **Entregar**, en pocas líneas: cada escenario y su resultado, de cada fallo qué se esperaba y qué salió, y lo que SAIL
    CLI no ve (las pantallas que recorrió, para que una persona mire en el navegador cómo se ven). Confirma y sube
    `qa/<U>/` (`git commit` y, si hay remoto y está autorizado subir, `git push`). Con la unidad sin fallos y sus documentos al día (F8) se marca construida; `proyecto.py … construida` avisa,

@@ -7,7 +7,7 @@ lista no autoriza publicar, desplegar, enviar ni borrar.
 Cada pendiente explica el problema, qué hay que hacer y el resultado esperado, conservando los acuerdos de la
 conversación. Si el detalle ya está bien explicado en otro documento, se enlaza desde el punto en lugar de repetirlo.
 
-**Ahora:** `main` lleva la campaña «el método de punta a punta» (PR #25, 24-nov) y su C4: el QA de EV-01 en verde y la regresión de un cambio aislado medida (`evaluaciones.md`). Para escribir la regla de regresión falta medir un cambio compartido (§2, lo decide Raúl). El trabajo «adaptarse a las actualizaciones de Appian» (rama `raul/estrategia-actualizaciones-appian`) y el PR #24 de diagramas se ponen al día sobre `main`; al unir el primero, se repiten los cinco guiones de FOR que falló la herramienta (§2).
+**Ahora:** `main` lleva la campaña «el método de punta a punta» (PR #25 y #26), C4 y C5 (un cambio aislado y uno compartido sobre FOR) y la regla de regresión por impacto en `cambios.md` §6 y `appian-qa` (`evaluaciones.md`). El trabajo «adaptarse a las actualizaciones de Appian» (rama `raul/estrategia-actualizaciones-appian`) y el PR #24 de diagramas se ponen al día sobre `main`; al unir el primero, se repiten los cinco guiones de FOR que falló la herramienta (§2).
 
 ## 1. Del trabajo anterior
 
@@ -54,22 +54,21 @@ método con datos ficticios; y las galerías HTML de `appian-prototipos/galerias
   Raúl quitar los que ya nadie sepa explicar. Mirar también si la frase de `CLAUDE.md` que manda apuntar aquí debe
   decirlo. Resultado esperado: una persona o una sesión nueva que abra un punto puede empezar a trabajar en él sin
   preguntar de qué se trataba. [repositorio · sesión]
-- **Regresión en un evolutivo: falta medir un cambio compartido.** Decisión de Raúl (7-nov): repetir según el impacto
-  real del cambio (presentación, lo afectado; una regla, acción o filtro, sus casos y los escenarios de otros flujos y
-  roles que puedan verse afectados; transversal o sin acotar, todo), las pruebas de cada issue al construir y la
-  regresión seleccionada en el QA del evolutivo; F9, completa. Antes de escribirlo en F8 y en la skill de QA, comparar
-  un cambio aislado y otro compartido, midiendo qué detecta y cuánto tarda (`diseno/regresion-evolutivo.md`, «Lo que
-  decidió Raúl»). El aislado ya está medido (C4, `evaluaciones.md`). Falta el compartido: un evolutivo que toque algo
-  que usen varios flujos o roles, con la misma versión de SAIL CLI y de `qa.py` antes y después, todas las cuentas con
-  sesión y un fallo funcional conocido metido a propósito, para ver qué detecta cada pasada (lo pide la revisión de
-  Codex de C4). Qué cambio compartido y en qué aplicación de prueba lo decide Raúl. [flujo · QA · Raúl decide]
+- **Regresión por impacto: una prueba integrada en vivo.** La selección con el plugin cargado ya está validada en solo
+  lectura tras corregir el criterio del «dado» (`evaluaciones.md`); falta un evolutivo real en `Pruebas-plugin` que la
+  recorra con QA y Appian. [QA]
+- **Regresión por impacto: repetir la comparación con todas las cuentas y anotando las versiones.** dem.gestor2 no
+  tiene contraseña conocida ni sesión: la pone una persona antes de medir. Cada pasada anota `sail --version` y el commit
+  de `qa.py` en su fila de `evaluaciones.md` (en C4 y C5 no se anotaron). [QA · persona]
 - **Un fallo de QA se clasifica antes de reabrir su issue.** En C4, cinco guiones de FOR fallaron porque SAIL CLI
-  26.9.15 no deja enviar un formulario con un campo obligatorio vacío o con una validación, justo lo que esos guiones
+  (desde la 26.9.15) no deja enviar un formulario con un campo obligatorio vacío o con una validación, justo lo que esos guiones
   provocan para ver el mensaje; `qa.py repetir` devolvió a pendiente ISS-03 e ISS-06 de `formacion` sin que FOR
   tuviera ningún defecto. La rama `raul/estrategia-actualizaciones-appian` ya trae `RX_NO_ENVIADO` en `qa.py` para
   leer ese rechazo; al unirla, repetir esos cinco guiones (HU-01.2, 01.3, 01.4, 01.6 y 06.2) y comprobar que el
-  motivo lleva el mensaje esperado (el de HU-01.2 y HU-06.2 solo dice «required, and empty»). Resultado esperado: un
-  cambio de la herramienta no reabre issues que no tienen defecto. [QA · con la rama de actualizaciones]
+  motivo lleva el mensaje esperado: el de HU-01.2 y HU-06.2 solo dice «required, and empty», así que con esa rama
+  seguirán fallando y reabriendo ISS-03 e ISS-06; quien hace el QA decide si su guion espera el motivo de SAIL CLI o
+  se mira a mano. Resultado esperado: un cambio de la herramienta no reabre issues sin defecto, comprobado al repetir.
+  [QA · con la rama de actualizaciones]
 - **Renovar las sesiones de SAIL de las cuentas de prueba sin improvisar.** En la campaña tres sesiones dejaron de
   valer y el QA se paró a la espera de la persona. `qa.py sesiones` da por buena una sesión caducada (solo mira que
   exista su fichero) y el fallo se ve a mitad de `repetir`; la orden que da `como_entrar` no se teclea tal cual en
@@ -81,7 +80,7 @@ método con datos ficticios; y las galerías HTML de `appian-prototipos/galerias
   Resultado esperado: una sesión que no vale se ve antes de empezar y se renueva con una orden, sin que la contraseña
   pase por la IA ni por el historial. Hechos de la prueba: por qué caducaron no se sabe (`dem.gestor2` aguantó tres
   días sin uso); con una cuenta creada por `createUser` con `temporaryPassword: true`, `sail login` falla (Appian redirige a
-  `setpassword`; una medida, sin probar después del cambio); el paquete 26.9.15 no trae `lcp-login` (visto en el
+  `setpassword`; una medida; con la contraseña nueva que puso una persona el 24-nov entró); el paquete 26.9.15 no trae `lcp-login` (visto en el
   disco; el login de `sail` por navegador no se ha probado con esta versión). Toca la misma skill que T3 del diseño de actualizaciones: se hace con él o antes, no dos veces.
   [QA · Raúl decide]
 - **Publicar una versión.** Antes, las siete combinaciones de sistema y Python (Actions → Pruebas → Run workflow) y
