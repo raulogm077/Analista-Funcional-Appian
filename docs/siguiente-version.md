@@ -298,8 +298,8 @@ contraste con las release notes están en `Pruebas-plugin/actualizaciones-devmcp
   esperado: el defecto se ve al diseñar, no en el QA. [appian-best-practices · persona en Designer]
 - **El aviso de un botón que arranca un proceso no sabe cómo acaba.** De dónde sale: la misma regresión del 5-dic.
   Problema: «Reenviar» arranca un proceso con `a!startProcess` y su `onSuccess` decía «aceptado por ServiceNow». El
-  `onSuccess` salta cuando se corta el encadenamiento, y aquí se cortaba antes de llamar a ServiceNow: el proceso
-  seguía unos 15 segundos más. El aviso afirmaba algo que aún no había pasado; si en ese tiempo el simulador pasaba a
+  `onSuccess` salta cuando el proceso devuelve el control, y aquí lo devolvía antes de llamar a ServiceNow (visto: la
+  variable del envío aún vacía; la causa exacta del corte no se averiguó): el proceso seguía unos 15 segundos más. El aviso afirmaba algo que aún no había pasado; si en ese tiempo el simulador pasaba a
   rechazar, el envío fallaba con el aviso en verde. Los guiones lo destaparon: comprobaban la fila enseguida y `qa.py`
   solo vuelve a cargar una vez, así que fallaban según el momento. Qué hacer: en `appian-best-practices`, que el aviso
   tras `a!startProcess` diga solo lo que el proceso ya sabe al devolver el control (sus variables en ese instante) y
