@@ -204,6 +204,25 @@ contraste con las release notes están en `Pruebas-plugin/actualizaciones-devmcp
   fallos admiten cambios por MCP y qué hacer cuando no. Cuándo: al preparar el siguiente evolutivo sobre una aplicación
   existente, o antes si un cambio en FOR falla así. [prueba · persona en Designer · buenas prácticas]
 
+- **QA: datos de prueba que no se agoten.** Petición de Raúl, 5-dic, en la regresión de un proyecto real con unos 60
+  guiones antes de una demo. Problema: cada guion que gasta (atender, resolver o cerrar una consulta) deja sin «dado»
+  la siguiente pasada; varios guiones compartían la misma semilla; y una pasada que falla a medias también gasta. La
+  regresión se iba en limpiar a mano escenario a escenario y en pasadas «sin repetir», y un cambio de pantalla que
+  rompió dos guiones gastó sus datos sin medir nada. Hallazgos concretos: `qa.py repetir` toma cualquier `.json` de
+  `qa/<U>/` por guion (un fichero auxiliar del proyecto salió «guion por terminar» y la unidad, con 2); `gasta` se
+  comprueba guion a guion, ya empezado el «dado», y no antes de la primera orden. Qué hacer: (1) `appian-qa` pide una
+  semilla propia por guion que gasta, declarada en el guion (`semilla`), y avisa cuando dos guiones gastan la misma;
+  (2) el proyecto lleva una receta de restauración (`qa/datos/`): las semillas en ficheros y un plan, por lista blanca
+  (solo las semillas y lo que crean las pruebas, con un prefijo fijo; nunca «lo que no esté en la semilla»), que un
+  agente barato aplica por el Dev MCP antes de cada regresión, y que se prueba con una sola fila y se relee;
+  (3) `qa.py repetir` comprueba primero todos los `gasta` de lo que va a repetir y, si falta algo, lo dice todo junto
+  sin lanzar nada; (4) `qa.py` solo lee como guion los ficheros con `escenario` (o los auxiliares van en una
+  subcarpeta); (5) `qa.py sesiones` dice qué cuentas fijas por rol faltan, para no mover una cuenta entre grupos
+  (la persona entra una vez con cada una). Por decidir: si la restauración puede ser un proceso de Appian en una
+  aplicación de pruebas aparte, fuera del paquete (más rápido, pero es un objeto que borra datos en desarrollo).
+  Resultado esperado: una regresión completa se prepara con una orden y se repite sin limpiar a mano, y lo que falta
+  se sabe antes de gastar nada. [appian-qa · sesión]
+
 ## 3. Campañas posteriores al trabajo actual
 
 Se empiezan después de terminar las tareas actuales, por indicación de Raúl del 3 de noviembre.
