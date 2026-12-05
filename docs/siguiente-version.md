@@ -204,24 +204,98 @@ contraste con las release notes están en `Pruebas-plugin/actualizaciones-devmcp
   fallos admiten cambios por MCP y qué hacer cuando no. Cuándo: al preparar el siguiente evolutivo sobre una aplicación
   existente, o antes si un cambio en FOR falla así. [prueba · persona en Designer · buenas prácticas]
 
-- **QA: datos de prueba que no se agoten.** Petición de Raúl, 5-dic, en la regresión de un proyecto real con unos 60
-  guiones antes de una demo. Problema: cada guion que gasta (atender, resolver o cerrar una consulta) deja sin «dado»
-  la siguiente pasada; varios guiones compartían la misma semilla; y una pasada que falla a medias también gasta. La
-  regresión se iba en limpiar a mano escenario a escenario y en pasadas «sin repetir», y un cambio de pantalla que
-  rompió dos guiones gastó sus datos sin medir nada. Hallazgos concretos: `qa.py repetir` toma cualquier `.json` de
-  `qa/<U>/` por guion (un fichero auxiliar del proyecto salió «guion por terminar» y la unidad, con 2); `gasta` se
-  comprueba guion a guion, ya empezado el «dado», y no antes de la primera orden. Qué hacer: (1) `appian-qa` pide una
-  semilla propia por guion que gasta, declarada en el guion (`semilla`), y avisa cuando dos guiones gastan la misma;
-  (2) el proyecto lleva una receta de restauración (`qa/datos/`): las semillas en ficheros y un plan, por lista blanca
-  (solo las semillas y lo que crean las pruebas, con un prefijo fijo; nunca «lo que no esté en la semilla»), que un
-  agente barato aplica por el Dev MCP antes de cada regresión, y que se prueba con una sola fila y se relee;
-  (3) `qa.py repetir` comprueba primero todos los `gasta` de lo que va a repetir y, si falta algo, lo dice todo junto
-  sin lanzar nada; (4) `qa.py` solo lee como guion los ficheros con `escenario` (o los auxiliares van en una
-  subcarpeta); (5) `qa.py sesiones` dice qué cuentas fijas por rol faltan, para no mover una cuenta entre grupos
-  (la persona entra una vez con cada una). Por decidir: si la restauración puede ser un proceso de Appian en una
-  aplicación de pruebas aparte, fuera del paquete (más rápido, pero es un objeto que borra datos en desarrollo).
-  Resultado esperado: una regresión completa se prepara con una orden y se repite sin limpiar a mano, y lo que falta
-  se sabe antes de gastar nada. [appian-qa · sesión]
+- **QA: datos de prueba que no se agoten.** De dónde sale: petición de Raúl, 5-dic, durante la regresión de un
+  proyecto real (unos 60 guiones de `appian-qa` en cuatro unidades) antes de una demo con el cliente. Raúl pidió
+  preparar los escenarios para que las pruebas no tarden, rehacer los datos cuando se agoten y llevarlo al plugin
+  para que no vuelva a pasar.
+  - **El problema, con lo que se vio.** Muchos guiones gastan lo que preparan: atienden, resuelven o cierran una
+    consulta, que en la pasada siguiente ya no cumple el «dado». El proyecto tenía unas 60 consultas semilla, cargadas
+    al construir, y nada que las devolviera a su estado. Cada pasada acababa así:
+    - varios guiones «sin repetir» por datos gastados;
+    - una limpieza a mano, escenario a escenario, buscando qué mensajes, historial, altas de prueba y repartos había
+      dejado cada uno (el registro de limpiezas del proyecto llegó a ocupar varias páginas);
+    - una sesión de agente entera dedicada a preparar datos entre guion y guion.
+    Tres causas concretas:
+    - Dos guiones de unidades distintas gastaban la misma semilla: el segundo fallaba según el orden en que se
+      repitieran.
+    - Un guion que falla a medias también gasta. Un cambio de pantalla rompió dos guiones en el «cuando», y el «dado»
+      ya había gastado sus consultas sin medir nada.
+    - `gasta` se comprueba al llegar a ese paso, con el «dado» empezado, y no antes de la primera orden. Una pasada
+      descubre lo que falta de uno en uno, tras haber gastado lo anterior.
+  - **Dos fallos de `qa.py` que salieron de paso.**
+    - `qa.py repetir` toma por guion cualquier `.json` de `qa/<U>/`. Un fichero auxiliar del proyecto (los números de
+      las consultas de la instancia de ServiceNow de pruebas) salió «guion por terminar».
+    - Cada subcarpeta de `qa/` cuenta como una unidad: la receta de datos no puede vivir en `qa/datos/`. En el piloto
+      se puso en `herramientas/datos-qa/`.
+  - **Lo que se probó en el piloto, como punto de partida.** Un script del proyecto (`restaurar_datos_qa.py`) con un
+    `tablas.json` de configuración:
+    - **Lista blanca:** qué tabla es la de las semillas, sus tablas hijas con su clave ajena, el prefijo de lo que
+      crean las pruebas (`SRQA…`) y las tablas de configuración con los campos que se restauran (el reparto, el
+      simulador).
+    - **`foto`:** a partir de un volcado de esas tablas, hecho con `listRecordData` del Dev MCP por un agente barato,
+      guarda el estado limpio. Las semillas quedan con los valores de su CSV de carga y sus campos de trabajo
+      (letrado, versión…) vacíos. De las hijas entran solo las filas del CSV de carga: lo demás colgado de una
+      semilla son restos de pruebas.
+    - **`plan`:** compara un volcado nuevo con la foto y escribe, en orden, los CSV de `deleteRecordData`,
+      `updateRecordData` e `insertRecordData`, con un `plan.md` que dice qué herramienta y qué uuid lleva cada uno.
+      Primero borra las hijas sobrantes, después las altas de prueba y al final pone las semillas y la configuración.
+      Normaliza booleanos y fechas para no ver diferencias falsas.
+    - **`semillas`:** lista qué semilla gasta cada guion y marca las compartidas.
+    Se aplica a mano por el Dev MCP y se comprueba con un segundo `plan`, que tiene que salir vacío.
+  - **Qué hacer en el plugin.**
+    1. **Una semilla por guion que gasta, declarada.** `appian-qa` añade al guion un campo `semilla` (o lo deduce del
+       `gasta`) y `qa.py` avisa cuando dos guiones, de la misma unidad o de otra, gastan la misma. La única excepción
+       es una cadena declarada dentro de una unidad, cuando un guion deja el «dado» del siguiente (el que reasigna
+       deja la consulta con letrado que necesita el que la devuelve). Las semillas se piden al analista al escribir
+       la carga inicial de técnico §3: una por escenario que gasta, más unas de reserva.
+    2. **Una receta de restauración que trae el plugin.** Llevar el script del piloto a `appian-qa/scripts/`,
+       genérico y configurado por un `tablas.json` del proyecto, fuera de `qa/`. Siempre por lista blanca: borra solo
+       lo que cuelga de una semilla o lleva el prefijo de prueba, nunca «lo que no esté en la foto», para no tocar
+       datos de otros. La foto se sube con el proyecto y se rehace cuando cambian las semillas o los campos.
+    3. **Comprobar todos los `gasta` antes de lanzar nada.** `qa.py repetir` revisa primero, con lecturas, los «dado»
+       que gastan de todo lo que va a repetir. Si falta algo, lo dice todo junto («faltan 4: …; restaura con …») y no
+       lanza ningún guion.
+    4. **Solo son guiones los ficheros con `escenario`.** `qa.py` ignora los demás `.json` de `qa/<U>/`, o los
+       auxiliares van en una subcarpeta que no cuenta como unidad.
+    5. **Cuentas fijas por rol.** En el piloto, una misma cuenta pasaba de un grupo a otro según el guion (supervisor,
+       despacho Alfa, despacho Gamma). Cada movimiento es una escritura, un riesgo de dejarla mal y un orden que
+       respetar. `qa.py sesiones` dice qué cuentas faltan para tener una por rol y grupo; la persona entra una vez con
+       cada una.
+  - **Lo ya decidido.** Lista blanca, nunca borrado por diferencia. La restauración pasa por el Dev MCP y solo en
+    desarrollo, como el resto del QA. Antes de aplicarla a todo, se prueba con una sola fila y se relee. Las consultas
+    dadas de alta en sistemas externos (la instancia de ServiceNow de pruebas) no se restauran: se dan de alta otras y
+    las viejas las borra una persona.
+  - **Lo que falta por analizar y decidir.**
+    - Si la restauración debe ser un proceso de Appian en una aplicación de pruebas aparte, fuera del paquete. Sería
+      más rápida (una llamada en vez de decenas) pero es un objeto que borra datos en desarrollo: quién lo puede
+      lanzar y cómo se evita que llegue a otro entorno.
+    - Cómo se restaura lo que no es una fila: documentos subidos (el Dev MCP borra la fila, no el fichero), instancias
+      de proceso que quedan en curso y correos enviados.
+    - Si `qa.py` lanza la restauración él mismo o se queda en preparar el plan y decir qué hacer. Hoy no escribe en
+      Appian, y que lo haga cambia lo que es.
+    - Cuánto se tarda: medir en el piloto una regresión completa con restauración frente a la de hoy.
+  - **Resultado esperado.** Una regresión completa se prepara con una orden y se repite sin limpiar a mano. Lo que falta
+    se sabe antes de gastar nada, y dos guiones no se pisan el «dado».
+  - **Cuándo.** Antes del siguiente proyecto que construya con QA. [appian-qa · appian-functional-analyst §3 · sesión]
+- **QA: SAIL CLI no ve las filas de una rejilla dentro de una pestaña.** De dónde sale: la misma regresión del 5-dic.
+  Problema: con `a!tabLayout`, el `--json` de SAIL CLI trae los nombres de las casillas de la rejilla (`☐ …`) pero
+  no sus `rows`, así que toda espera `fila` falla aunque la pantalla esté bien. Le pasó a dos páginas (Torre de control
+  › ServiceNow y Consultas), con cinco guiones que salían «falla» por esto. En el piloto se cambiaron las pestañas por
+  dos botones que alternan una variable local, y los guiones pasaron. Qué hacer:
+  - comprobar si es un límite de SAIL CLI o de cómo se pide (`--json` con otra opción) y, si lo es, decirlo en la
+    fila de divergencias que toque y en `appian-qa`;
+  - que `appian-best-practices` y `appian-prototipos` no propongan pestañas para una rejilla que un escenario tenga
+    que comprobar, o que `qa.py` avise con un mensaje claro («la rejilla está en una pestaña: SAIL CLI no da sus filas»)
+    en vez de «ninguna fila lleva …».
+  Resultado esperado: un fallo así no vuelve a confundirse con un defecto de la aplicación. [appian-qa · sesión]
+- **Grupos de visibilidad restringida y `getdistinctusers`.** De dónde sale: la misma regresión del 5-dic. Problema:
+  el formulario de reasignar del supervisor lista los letrados con `getdistinctusers` sobre el grupo de cada despacho.
+  Un supervisor que no es miembro del grupo recibe `InvalidGroupException` (error 500), porque los grupos creados por
+  el Dev MCP salen con visibilidad restringida y la herramienta no deja cambiarla. Con una cuenta de administrador
+  funciona, así que las pruebas de diseño (`testInterface`) no lo ven. Qué hacer: que `appian-best-practices` lo diga
+  al diseñar una lista de usuarios de un grupo para alguien que no es su miembro (la visibilidad del grupo la pone una
+  persona en Designer, o se elige otro mecanismo), y que el técnico lo recoja como tarea de Designer. Resultado
+  esperado: el defecto se ve al diseñar, no en el QA. [appian-best-practices · persona en Designer]
 
 ## 3. Campañas posteriores al trabajo actual
 
