@@ -296,6 +296,17 @@ contraste con las release notes están en `Pruebas-plugin/actualizaciones-devmcp
   al diseñar una lista de usuarios de un grupo para alguien que no es su miembro (la visibilidad del grupo la pone una
   persona en Designer, o se elige otro mecanismo), y que el técnico lo recoja como tarea de Designer. Resultado
   esperado: el defecto se ve al diseñar, no en el QA. [appian-best-practices · persona en Designer]
+- **El aviso de un botón que arranca un proceso no sabe cómo acaba.** De dónde sale: la misma regresión del 5-dic.
+  Problema: «Reenviar» arranca un proceso con `a!startProcess` y su `onSuccess` decía «aceptado por ServiceNow». El
+  `onSuccess` salta cuando se corta el encadenamiento, y aquí se cortaba antes de llamar a ServiceNow: el proceso
+  seguía unos 15 segundos más. El aviso afirmaba algo que aún no había pasado; si en ese tiempo el simulador pasaba a
+  rechazar, el envío fallaba con el aviso en verde. Los guiones lo destaparon: comprobaban la fila enseguida y `qa.py`
+  solo vuelve a cargar una vez, así que fallaban según el momento. Qué hacer: en `appian-best-practices`, que el aviso
+  tras `a!startProcess` diga solo lo que el proceso ya sabe al devolver el control (sus variables en ese instante) y
+  que el resultado lo enseñe la fila o el registro al terminar; en `appian-qa`, que un paso pueda esperar a que el
+  proceso termine (reintentar unos segundos más, o una clave `espera.segundos`), en vez de intercalar cargas de
+  relleno como se hizo en el piloto. Resultado esperado: ningún aviso dice «hecho» antes de tiempo, y los guiones de
+  procesos lentos no fallan por el reloj. [appian-best-practices · appian-qa]
 
 ## 3. Campañas posteriores al trabajo actual
 
