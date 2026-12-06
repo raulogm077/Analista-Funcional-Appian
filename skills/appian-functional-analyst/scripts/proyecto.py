@@ -10,7 +10,8 @@
   proyecto.py iniciar  <carpeta> --df-cliente [--proceso "…"]   además, el DF del cliente (analisis/df-cliente.md) y
                                      sus dos ficheros aparte: df-cliente-fuentes.md y df-cliente-pendientes.md
   proyecto.py iniciar  <carpeta> --df-cliente --sin-funcional
-                                     solo el DF del cliente: sin funcional.md ni tecnico.md
+                                     solo el DF del cliente: sin funcional.md ni tecnico.md. Al volver a lanzar
+                                     iniciar, un proyecto así sigue sin ellos; --con-funcional los añade
   proyecto.py iniciar  <carpeta> --confiar
                                      además, la deja como de confianza para Claude Code (~/.claude.json), para que las
                                      sesiones en segundo plano (claude --bg) arranquen sin pedirlo; se da una vez, con
@@ -29,11 +30,14 @@
                                      y, con --decision (una por punto CAMBIA, ANULA, RESPONDE, VALIDA o ALCANCE, con
                                      la fuente que cita «lo nuevo» si es una sola; si no, la primera), su fila D.
                                      Con --df-cliente, lo mismo para el DF del cliente, que tiene su propia versión:
-                                     sube solo la de df-cliente.md y sus filas dicen «DF cliente <versión>»
+                                     sube solo la de df-cliente.md y sus filas dicen «DF cliente <versión>»; las de
+                                     decisiones.md van en «Versiones del DF del cliente» y «Decisiones del DF del
+                                     cliente», y VALIDA no marca nada del funcional
   proyecto.py entregar <carpeta> [--cambio EV-02] [--word <fichero>]   el Word sale hacia el cliente: «DF entregado»
                                      (el de un cambio, en su fila de Versiones de decisiones.md) y el fichero en
                                      «Entregados»: el de la versión o, con --word, el exacto que se envía (una revisión)
-  proyecto.py entregar <carpeta> --df-cliente       lo mismo con el DF del cliente: «DF cliente entregado»
+  proyecto.py entregar <carpeta> --df-cliente [--word <fichero>]   lo mismo con el DF del cliente: «DF cliente
+                                     entregado»; sin su Word en entregables/, no anota nada
   proyecto.py cambio   <carpeta> <EV-nn|URG-nn> <estado> [opciones]   una unidad de cambio (analisis/cambios.md):
       abrir --titulo "…"                    Abierta
       aprobada --fuente FU-nn [--comparte "EV-03 en <objeto>: secuenciar (EV-02 primero)"]
@@ -141,10 +145,17 @@ def iniciar(a):
              "tipo": a.tipo or "nuevo", "fecha": datetime.date.today().isoformat()}
     destinos = {"proyecto.md": pm, "funcional.md": raiz / "analisis" / "funcional.md",
                 "tecnico.md": raiz / "analisis" / "tecnico.md", "decisiones.md": raiz / "analisis" / "decisiones.md"}
-    if a.df_cliente and a.sin_funcional:   # solo el DF del cliente: nadie tiene que rellenar los otros dos
-        del destinos["funcional.md"], destinos["tecnico.md"]
-    elif a.sin_funcional:
+    if a.sin_funcional and not a.df_cliente:
         sys.exit("--sin-funcional va con --df-cliente: sin funcional, el proyecto necesita el DF del cliente")
+    if a.sin_funcional and a.con_funcional:
+        sys.exit("--sin-funcional y --con-funcional no van juntos")
+    # solo el DF del cliente: nadie tiene que rellenar los otros dos. Un proyecto que ya es así (DF del cliente sin
+    # funcional) lo sigue siendo al volver a lanzar iniciar, salvo que se pida el funcional
+    solo_df = (raiz / "analisis" / "df-cliente.md").is_file() and not destinos["funcional.md"].exists()
+    if (a.df_cliente and a.sin_funcional) or (solo_df and not a.con_funcional):
+        del destinos["funcional.md"], destinos["tecnico.md"]
+        if solo_df and not a.sin_funcional:
+            print("= solo el DF del cliente: no se crean funcional.md ni tecnico.md (para añadirlos, --con-funcional)")
     for plantilla, destino in destinos.items():
         if destino.exists():
             print(f"= {destino} (ya existe, no se toca)")
@@ -707,14 +718,44 @@ def comprueba_secuencia_version(m, a):
                      "Usa el camino completo con informe previo; las piezas independientes pueden continuar")
 
 
+def es_df_cliente(celda):
+    """Una versión del DF del cliente («DF cliente 1.2»): sus filas no son del funcional."""
+    return celda.strip().startswith("DF cliente")
+
+
+# Las versiones y las decisiones del DF del cliente van en decisiones.md, en sus propias secciones: las del funcional
+# («Versiones», «Decisiones del cliente») las leen comprobar.py y version --inicial, que no tienen que ver las suyas.
+VERSIONES_C, DECISIONES_C = "Versiones del DF del cliente", "Decisiones del DF del cliente"
+CABECERA_C = {VERSIONES_C: "| Versión | Fecha | Qué cambia | Fuentes | Aprobación |",
+              DECISIONES_C: "| ID | Fecha | Fuente | Tipo | Decisión | Antes | Afecta a | Vigente |"}
+
+
+def anade_fila_o_seccion(texto, titulo, fila):
+    """anade_fila y, si la sección o su tabla no están, las crea (al final del fichero o bajo su título)."""
+    nuevo = anade_fila(texto, titulo, fila)
+    if nuevo is not None:
+        return nuevo
+    cab = CABECERA_C[titulo]
+    bloque = [cab, "|" + "---|" * (cab.count("|") - 1), fila]
+    lineas = texto.rstrip("\n").split("\n")
+    k = next((i for i, l in enumerate(lineas) if l.strip() == f"## {titulo}"), None)
+    if k is None:
+        lineas += ["", f"## {titulo}", ""] + bloque
+    else:
+        lineas[k + 1:k + 1] = [""] + bloque
+    return "\n".join(lineas) + "\n"
+
+
 def prepara_inicial(m, texto_p, texto_d, cat, fuentes):
     """Primera 1.0: conserva el historial de borradores y la primera versión registrada de cada fuente."""
     vf, vt = m.version("F"), m.version("T")
-    filas = tabla(texto_d, "Versiones")
+    # lo del DF del cliente (sus versiones, sus fuentes y su Word) no cuenta: lleva su propia versión
+    filas = [f for f in tabla(texto_d, "Versiones") if not es_df_cliente(f[0])]
     versiones = [f[0].strip() for f in filas]
-    procesadas = tabla(texto_p, "Fuentes procesadas")
-    snapshots = {f.name for f in (m.raiz / "versiones").glob("v*")}
-    entregados = re.findall(r"^Entregados:[ \t]*(.*)$", texto_p, re.M)
+    procesadas = [f for f in tabla(texto_p, "Fuentes procesadas") if not es_df_cliente(f[-1])]
+    snapshots = {f.name for f in (m.raiz / "versiones").glob("v*") if not f.name.startswith("df-cliente-")}
+    entregados = [w.strip() for x in re.findall(r"^Entregados:[ \t]*(.*)$", texto_p, re.M) for w in x.split(",")
+                  if w.strip() and not w.strip().startswith("DF-cliente-")]
     if RX_ENTREGADO.search(texto_p) or any(not un.vacio(x) for x in entregados):
         sys.exit("--inicial no prepara otra primera entrega: el proyecto ya registra un DF entregado")
     if not vf or (vf[0] != 0 and vf != (1, 0)) or (vf[0] == 0 and vf[1] < 1):
@@ -870,7 +911,7 @@ def version(a):
     primeras, fila_inicial = {}, None
     if inicial:
         fuentes, primeras, fila_inicial = prepara_inicial(m, texto_p, texto_d, cat, fuentes)
-    for f in tabla(texto_d, "Versiones"):
+    for f in tabla(texto_d, "Versiones") + tabla(texto_d, VERSIONES_C):
         if not del_doc(f[0]):
             continue
         for x in re.findall(r"FU-\d+", f[3] if len(f) > 3 else ""):
@@ -921,15 +962,17 @@ def version(a):
                 L[i] = "| " + " | ".join(c) + " |"
                 nuevo_d = "\n".join(L)
                 break
+    fila_v = f"| {nueva_fila} | {hoy} | {que} | {', '.join(fuentes)} | — |"
     if nuevo_d is None:
-        nuevo_d = anade_fila(texto_d, "Versiones", f"| {nueva_fila} | {hoy} | {que} | {', '.join(fuentes)} | — |")
+        nuevo_d = anade_fila_o_seccion(texto_d, VERSIONES_C, fila_v) if df else anade_fila(texto_d, "Versiones", fila_v)
     if nuevo_d is None:
         a_mano.append(f"la fila de la versión {nueva_fila} en «## Versiones» de decisiones.md")
     else:
         escrito.append("su fila en decisiones.md")
         texto_d = nuevo_d
     ids_d = []
-    n = max([int(x) for f in tabla(texto_d, "Decisiones del cliente") for x in re.findall(r"^D-(\d+)", f[0])] or [0])
+    n = max([int(x) for t in ("Decisiones del cliente", DECISIONES_C) for f in tabla(texto_d, t)
+             for x in re.findall(r"^D-(\d+)", f[0])] or [0])
     ancho_d = mo.ancho_ids(m.piezas, "D")
 
     def fuente_de(nuevo_txt):
@@ -942,7 +985,8 @@ def version(a):
         celdas = [" ".join(x.split()).replace("|", "/") for x in (tipo.upper(), nuevo_txt, antes, afecta)]
         fila = (f"| D-{n + 1:0{ancho_d}d} | {fecha_fu} | {fu} | {celdas[0]} | {celdas[1]} | {celdas[2]} | {celdas[3]} "
                 "| Sí |")
-        nuevo_d = anade_fila(texto_d, "Decisiones del cliente", fila)
+        nuevo_d = (anade_fila_o_seccion(texto_d, DECISIONES_C, fila) if df
+                   else anade_fila(texto_d, "Decisiones del cliente", fila))
         if nuevo_d is None:
             a_mano.append(f"la D de {celdas[0]} {celdas[3]} en «## Decisiones del cliente» de decisiones.md")
             continue
@@ -956,7 +1000,9 @@ def version(a):
         escrito.append(f"{', '.join(ids_d)} en decisiones.md")
     if texto_d != (dec.read_text(encoding="utf-8") if dec.exists() else ""):
         mo.escribe(dec, texto_d)
-    if any(d[0].upper() == "VALIDA" for d in decisiones):
+    if df and any(d[0].upper() == "VALIDA" for d in decisiones):   # el DF del cliente no tiene piezas 🔒
+        avisos.append("VALIDA en el DF del cliente: queda su fila en decisiones.md; el funcional y su estado no cambian")
+    elif any(d[0].upper() == "VALIDA" for d in decisiones):
         marcas, n_piezas, sin_pieza = marca_validadas(m, decisiones, fuente_de)
         escrito.append(f"{marcas} marcas a 🔒 en {n_piezas} piezas")
         if sin_pieza:
@@ -984,7 +1030,7 @@ def version(a):
     if texto_p and texto_p != (proy.read_text(encoding="utf-8") if proy.exists() else ""):
         mo.escribe(proy, texto_p)
         escrito.append(f"{', '.join(fuentes)} en «Fuentes procesadas» de proyecto.md")
-    if any(d[0].upper() == "VALIDA" for d in decisiones):   # después de escribir proyecto.md, que lo pisaría
+    if not df and any(d[0].upper() == "VALIDA" for d in decisiones):   # después de escribir proyecto.md, que lo pisaría
         quedan, escritos = estado_validado(raiz)
         if quedan:
             avisos.append(f"El DF no pasa a «validado»: quedan sin 🔒 {', '.join(quedan)}")
@@ -1063,7 +1109,7 @@ def entregar(a):
     if not pm.exists():
         sys.exit(f"No existe {pm}")
     if a.df_cliente:
-        return entregar_df_cliente(raiz, pm)
+        return entregar_df_cliente(raiz, pm, a.word)
     m = mo.Proyecto(raiz)
     v = m.version("F")
     if not v:
@@ -1086,21 +1132,28 @@ def entregar(a):
     print(f"{valor} y {word} en {pm}")
 
 
-def nombre_df_cliente(raiz, vs):
-    """El nombre del Word que escribe df_cliente_docx.py por defecto: DF-cliente-<proceso sin tildes ni signos>-v<x.y>.docx."""
-    tit = re.search(r"^# (.+)$", (raiz / "analisis" / "df-cliente.md").read_text(encoding="utf-8"), re.M)
-    tit = re.sub(r"\s+—\s+Documento de diseño funcional\s*$", "", tit.group(1)) if tit else "Diseño funcional"
-    slug = re.sub(r"[^A-Za-z0-9_]+", "-", re.sub(r"[\u0300-\u036f]", "", unicodedata.normalize("NFD", tit))).strip("-")
-    return f"DF-cliente-{slug}-v{vs}.docx"
-
-
-def entregar_df_cliente(raiz, pm):
+def entregar_df_cliente(raiz, pm, pedido=None):
     """El DF del cliente sale hacia el cliente: «DF cliente entregado: <versión> · <fecha>» en proyecto.md, en su propia
-    línea, y el Word en «Entregados:», que df_cliente_docx.py no vuelve a escribir."""
+    línea, y el Word en «Entregados:», que df_cliente_docx.py no vuelve a escribir: el de la versión o, con --word, el
+    fichero exacto que se envía (el de la versión con otro final, -1, -r2…, en entregables/). Sin ese Word no anota nada."""
     v = version_df(raiz)
     if not v:
         sys.exit("analisis/df-cliente.md no existe o no tiene «Versión: x.y»")
     vs = f"{v[0]}.{v[1]}"
+    defecto = mo.nombre_df_cliente((raiz / "analisis" / "df-cliente.md").read_text(encoding="utf-8"), vs)
+    word = pedido and pathlib.Path(pedido).name or defecto
+    sitio = raiz / "entregables" / word
+    if pedido and word != pedido and (os.path.normcase(str(pathlib.Path(pedido).resolve()))
+                                      != os.path.normcase(str(sitio.resolve()))):
+        sys.exit(f"{pedido} no es un fichero de entregables/ de este proyecto: --word lleva su nombre o su ruta; "
+                 "no se anota nada")
+    familia = defecto[:-len(".docx")]
+    if word != defecto and not re.fullmatch(re.escape(familia) + r"-(r?\d+)\.docx", word):
+        sys.exit(f"{word} no es el Word de esta versión ni una revisión suya ({defecto} o {familia}-<n>.docx): "
+                 "no se anota nada")
+    if not sitio.is_file():
+        sys.exit(f"No encuentro entregables/{word}: genéralo con «df_cliente_docx.py {raiz}» antes de enviarlo; "
+                 "no se anota nada")
     valor = f"DF cliente entregado: {vs} · {datetime.date.today().isoformat()}"
     texto = pm.read_text(encoding="utf-8")
     if "DF cliente entregado:" in texto:
@@ -1114,13 +1167,9 @@ def entregar_df_cliente(raiz, pm):
     pend = pendientes_df(raiz)
     if pend:
         print(f"· Quedan preguntas en df-cliente-pendientes.md: {', '.join(pend)}")
-    word = nombre_df_cliente(raiz, vs)
-    if not (raiz / "entregables" / word).is_file():
-        print(f"· No encuentro entregables/{word}: genéralo con df_cliente_docx.py antes de enviarlo")
-    else:
-        texto = entregados(texto, word)
+    texto = entregados(texto, word)
     mo.escribe(pm, texto)
-    print(f"{valor} en {pm}")
+    print(f"{valor} y {word} en {pm}")
 
 
 def entregar_cambio(uid, raiz, m, vs, fecha, texto, pedido=None):
@@ -1472,6 +1521,8 @@ def main():
     s.add_argument("--df-cliente", action="store_true", help="crea también el DF del cliente y sus dos ficheros")
     s.add_argument("--sin-funcional", action="store_true",
                    help="con --df-cliente, solo el DF del cliente: no crea funcional.md ni tecnico.md")
+    s.add_argument("--con-funcional", action="store_true",
+                   help="en un proyecto con solo el DF del cliente, añade funcional.md y tecnico.md")
     s.add_argument("--proceso", help="el nombre del proceso, título del DF del cliente; sin él, el del proyecto")
     s.add_argument("--confiar", action="store_true",
                    help="la deja como de confianza para Claude Code, con el visto bueno de la persona, para que las "

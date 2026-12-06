@@ -1,7 +1,8 @@
 # Descripción de pantallas (DF del cliente, 2.3)
 
-Cómo se describe cada pantalla del DF del cliente (`df-cliente-plantilla.md` §2.3) y una pantalla suelta que alguien
-explica (modo «Pantalla suelta» del `SKILL.md`). Es la parte del DF que más lee y más corrige el cliente: con ella
+Cómo se describe cada pantalla del DF del cliente (`df-cliente-plantilla.md` §2.3), también una pantalla suelta que
+alguien explica en un proyecto que lo lleva (modo «Pantalla suelta» del `SKILL.md`; sin DF del cliente, la pantalla
+suelta sigue siendo su ficha PAN y sus historias). Es la parte del DF que más lee y más corrige el cliente: con ella
 valida qué ve y qué pasa con cada cosa que toca, y con ella construye el equipo.
 
 **La regla de esta guía: cada cosa que hay en la pantalla se describe, sin saltarse ninguna.** Cada columna, campo,

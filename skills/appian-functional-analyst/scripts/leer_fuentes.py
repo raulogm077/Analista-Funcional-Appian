@@ -213,6 +213,12 @@ def transcripcion(body):
     if sum(1 for l in lineas if forma[0].match(l.strip())) < 5:
         return None
     rx, g_t, g_q, g_x = forma
+    # una hora suelta puede ser de una agenda o un chat («10:30», «Ana   10:32», «[10:32] Ana:»): solo es una
+    # transcripción si sus marcas cuentan desde el principio de la reunión, que empiezan cerca de 0 y no vuelven atrás
+    segs = [sum(int(x) * 60 ** k for k, x in enumerate(reversed(rx.match(l.strip()).group(g_t).split(":"))))
+            for l in lineas if rx.match(l.strip())]
+    if segs[0] > 300 or any(b < a for a, b in zip(segs, segs[1:])):
+        return None
     cabecera, turnos = [], []
     for l in lineas:
         l = l.strip()

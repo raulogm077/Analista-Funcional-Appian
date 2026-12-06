@@ -46,6 +46,10 @@ import unicodedata
 import zipfile
 from pathlib import Path
 
+sys.dont_write_bytecode = True  # sin __pycache__ en el plugin: no se escribe fuera del proyecto
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import modelo as mo  # noqa: E402  (el nombre del Word, el mismo que busca proyecto.py entregar)
+
 SKILL = Path(__file__).resolve().parent.parent
 NEUTRA = SKILL / "assets" / "plantillas" / "df-cliente.docx"
 CORREO_NEUTRO = SKILL / "assets" / "plantillas" / "correo.html"
@@ -126,7 +130,17 @@ def bloques(lineas: list[str]) -> list[tuple]:
             continue
         if LISTA.match(l):
             items, ordenada = [], bool(re.match(r"\d", LISTA.match(l).group(2)))
-            while i < len(lineas) and lineas[i].strip():
+            while i < len(lineas):
+                if not lineas[i].strip():
+                    # una línea en blanco entre dos elementos de la misma lista no la corta: sin esto, la numeración
+                    # volvía a empezar en 1
+                    j = i
+                    while j < len(lineas) and not lineas[j].strip():
+                        j += 1
+                    sig = LISTA.match(lineas[j]) if j < len(lineas) else None
+                    if not sig or (len(sig.group(1)) < 2 and bool(re.match(r"\d", sig.group(2))) != ordenada):
+                        break
+                    i = j
                 m = LISTA.match(lineas[i])
                 if m:
                     sang = len(m.group(1).replace("\t", "    "))
@@ -218,7 +232,54 @@ def rpr_base(el, conservar=False):
     return rpr
 
 
-INLINE = re.compile(r"(\*\*(?!\*).+?(?<!\*)\*\*|(?<![\w*])\*[^*\s][^*]*?\*(?![\w*])|pendiente de (?:confirmar|definición)[^.;)]*)", re.I)
+def sustituir_en_runs(p, pares) -> bool:
+    """Cambia cada marcador (patrón, valor) en el texto de los runs del párrafo sin tocar lo demás (un logo, un campo de
+    número de página, el formato de cada run). Un marcador partido en varios runs queda en el primero."""
+    ts = [t for t in p.iter(qn("w:t"))]
+    cambiado = False
+    for pat, val in pares:
+        desde = 0
+        while True:
+            texto = "".join(t.text or "" for t in ts)
+            m = re.compile(pat, re.I).search(texto, desde)
+            if not m:
+                break
+            pos, primero = 0, None
+            for t in ts:
+                s_ = t.text or ""
+                a, b = pos, pos + len(s_)
+                pos = b
+                if b <= m.start() or a >= m.end() or not s_:
+                    continue
+                ini, fin = max(m.start() - a, 0), min(m.end() - a, len(s_))
+                t.text = s_[:ini] + (val or "") + s_[fin:] if primero is None else s_[fin:]
+                t.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
+                if primero is None:   # (un elemento sin hijos es falso: no vale «primero or t»)
+                    primero = t
+            desde = m.start() + len(val or "")
+            cambiado = True
+    return cambiado
+
+
+FORMATO = re.compile(r"(\*\*(?!\*).+?(?<!\*)\*\*|(?<![\w*])\*[^*\s][^*]*?\*(?![\w*]))")
+# hasta el final de la frase, sin comerse los asteriscos de una negrita o una cursiva que siga
+PENDIENTE = re.compile(r"(pendiente de (?:confirmar|definición)[^.;)*]*)", re.I)
+
+
+def trozos(texto: str):
+    """(texto, negrita, cursiva, resaltado): primero la negrita y la cursiva, y dentro de cada trozo, «pendiente de
+    confirmar», que se resalta también en negrita."""
+    for t in FORMATO.split(texto or ""):
+        if not t:
+            continue
+        b = i = False
+        if t.startswith("**") and t.endswith("**") and len(t) > 4:
+            t, b = t[2:-2], True
+        elif t.startswith("*") and t.endswith("*") and len(t) > 2:
+            t, i = t[1:-1], True
+        for u in PENDIENTE.split(t):
+            if u:
+                yield u, b, i, bool(PENDIENTE.fullmatch(u))
 
 
 def poner_texto(p, texto: str, rpr=None, conservar=False, negrita=False):
@@ -228,21 +289,15 @@ def poner_texto(p, texto: str, rpr=None, conservar=False, negrita=False):
     for hijo in list(p):
         if hijo.tag != qn("w:pPr"):
             p.remove(hijo)
-    for trozo in INLINE.split(texto or ""):
-        if not trozo:
-            continue
+    for trozo, b, i, resaltado in trozos(texto):
         r = p.makeelement(qn("w:r"), {})
         pr = copy.deepcopy(rpr) if rpr is not None else r.makeelement(qn("w:rPr"), {})
-        if trozo.startswith("**") and trozo.endswith("**") and len(trozo) > 4:
-            trozo = trozo[2:-2]
+        if (b or negrita) and pr.find(qn("w:b")) is None:
             pr.append(pr.makeelement(qn("w:b"), {}))
-        elif trozo.startswith("*") and trozo.endswith("*") and len(trozo) > 2:
-            trozo = trozo[1:-1]
+        if i:
             pr.append(pr.makeelement(qn("w:i"), {}))
-        elif trozo.lower().startswith(("pendiente de confirmar", "pendiente de definición")):
+        if resaltado:
             pr.append(pr.makeelement(qn("w:highlight"), {qn("w:val"): "yellow"}))
-        if negrita and pr.find(qn("w:b")) is None:
-            pr.append(pr.makeelement(qn("w:b"), {}))
         if len(pr):
             r.append(pr)
         t = r.makeelement(qn("w:t"), {})
@@ -303,13 +358,24 @@ def poner_celda(tc, texto: str, conservar=False, negrita=False):
             tc.append(p)
 
 
+def es_indice(p) -> bool:
+    """Una línea del índice (estilo TOC/TDC, un campo TOC o PAGEREF, un enlace a un título _Toc): con el índice
+    actualizado repite el texto de los títulos, y no es ninguno de ellos."""
+    st = p.find("./" + qn("w:pPr") + "/" + qn("w:pStyle"))
+    if st is not None and re.match(r"(toc|tdc)\s*\d", st.get(qn("w:val"), ""), re.I):
+        return True
+    return (any(re.search(r"\b(TOC|PAGEREF)\b", x.text or "") for x in p.iter(qn("w:instrText")))
+            or any((h.get(qn("w:anchor")) or "").startswith("_Toc") for h in p.iter(qn("w:hyperlink"))))
+
+
 class Plantilla:
     def __init__(self, ruta: Path):
         self.d = docx.Document(str(ruta))
         self.body = self.d.element.body
         els = list(self.body.iterchildren())
         self.final = els[-1] if els[-1].tag == qn("w:sectPr") else None
-        p = lambda cond: next((e for e in els if e.tag == qn("w:p") and cond(texto_de(e).strip(), e)), None)
+        p = lambda cond: next((e for e in els if e.tag == qn("w:p") and not es_indice(e)
+                               and cond(texto_de(e).strip(), e)), None)
         t = lambda cond: next((e for e in els if e.tag == qn("w:tbl") and cond(texto_de(e).strip(), e)), None)
         lista = lambda e: e.find(".//" + qn("w:numPr")) is not None
         self.P = {
@@ -342,6 +408,7 @@ class Plantilla:
         }
         if self.P["h3pb"] is None:
             self.P["h3pb"] = self.P["h3"]
+        h1 = self.P["h1"]   # el de la plantilla, antes de copiar las piezas: desde él se vacía el cuerpo
         # los textos de ejemplo de la plantilla («[…]»), para avisar de los que queden sin rellenar
         self.ejemplos = set(re.findall(r"\[[^\]\n]{3,80}\]", "".join(texto_de(e) for e in els)))
         self.cortes = [e for e in els if e.tag == qn("w:p") and e.find(".//" + qn("w:sectPr")) is not None]
@@ -367,7 +434,8 @@ class Plantilla:
         self.T = {k: v if k in ("portada", "control") else copy.deepcopy(v) for k, v in self.T.items()}
         self.cortes = [copy.deepcopy(c) for c in self.cortes[:3]]
         # se vacía el cuerpo desde «1. INTRODUCCIÓN»; lo de antes (portada, control, índice) se queda
-        inicio = next(i for i, e in enumerate(els) if texto_de(e).strip().upper().startswith("1. INTRODUC"))
+        # el título, no el índice: con el índice actualizado, su bloque (w:sdt) también empieza por «1. INTRODUCCIÓN»
+        inicio = els.index(h1)
         for e in els[inicio:]:
             if e is not self.final:
                 self.body.remove(e)
@@ -549,7 +617,7 @@ def paquete_ole(nombre: str, datos: bytes) -> bytes:
         nom = nombre_e.encode("utf-16-le") + b"\0\0"
         return (nom.ljust(64, b"\0") + struct.pack("<HBB", len(nom), tipo, 1)
                 + struct.pack("<III", LIBRE, LIBRE, hijo) + clsid + b"\0" * 20 + struct.pack("<IQ", inicio, tam))
-    package = bytes.fromhex("0C000300000000000C00000000000046")    # {0003000C-0000-0000-C000-000000000046}
+    package = bytes.fromhex("0C00030000000000C000000000000046")    # {0003000C-0000-0000-C000-000000000046}
     directorio = (entrada("Root Entry", 5, 1, FIN, 0, package)
                   + entrada("\x01Ole10Native", 2, LIBRE, primero, len(flujo)))
     vacia = (b"\0" * 64 + struct.pack("<HBB", 0, 0, 0) + struct.pack("<III", LIBRE, LIBRE, LIBRE) + b"\0" * 36
@@ -643,12 +711,6 @@ def cabecera_doc(lineas):
     return datos
 
 
-def nombre_word(proceso: str, version: str) -> str:
-    """DF-cliente-<proceso sin tildes ni signos>-v<versión>.docx: el mismo nombre que espera proyecto.py entregar."""
-    slug = re.sub(r"[^A-Za-z0-9_]+", "-", re.sub(r"[̀-ͯ]", "", unicodedata.normalize("NFD", proceso)))
-    return f"DF-cliente-{slug.strip('-') or 'proceso'}-v{version}.docx"
-
-
 RX_ACTIVIDAD = re.compile(r"^(\S*\d\S*)\s+(?:[—–-]\s+)?(.+)$")      # «ACT-03 Revisar…», «GI-011-1-1.1 Análisis…»
 RX_REGLA = re.compile(r"^regla com[uú]n\s*\d*\s*[·:.—–-]\s*(.+)$", re.I)
 
@@ -682,19 +744,22 @@ def generar(proyecto: Path, salida: Path | None, plantilla_arg: Path | None) -> 
     for p in T.T["portada"].iter(qn("w:p")):
         x = texto_de(p)
         y = x
-        for pat, val in sustituir:
-            y = re.sub(pat, (val or "").upper() if "PROCESO" not in pat else (val or ""), y, flags=re.I)
+        for pat, val in sustituir:   # con una función: una «\» del Markdown (una ruta) no es un escape de re
+            val = (val or "").upper() if "PROCESO" not in pat else (val or "")
+            y = re.sub(pat, lambda _m, v=val: v, y, flags=re.I)
         if y != x:
-            poner_texto(p, y, conservar=True)
+            if p.find(".//" + qn("w:drawing")) is not None or p.find(".//" + qn("w:fldChar")) is not None:
+                sustituir_en_runs(p, [(pat, (val or "").upper() if "PROCESO" not in pat else (val or ""))
+                                      for pat, val in sustituir])
+            else:
+                poner_texto(p, y, conservar=True)
     # todos los encabezados y pies del documento (los de cada sección, también los que se han vuelto a poner)
     partes = [r.target_part for r in T.d.part.rels.values() if r.reltype.endswith(("/header", "/footer"))]
     for parte in partes:
         for p in parte.element.iter(qn("w:p")):
-            x = texto_de(p)
-            y = re.sub(r"\[C[ÓO]DIGO DEL DOCUMENTO\s*\]", D["codigo"], x, flags=re.I)
-            y = re.sub(r"\[Nombre del proceso\]", D["proceso"], y, flags=re.I)
-            if y != x and "PAGE" not in p.xml:
-                poner_texto(p, y, conservar=True)
+            # run a run: el logo o el número de página del mismo párrafo se quedan
+            sustituir_en_runs(p, [(r"\[C[ÓO]DIGO DEL DOCUMENTO\s*\]", D["codigo"]),
+                                  (r"\[Nombre del proceso\]", D["proceso"])])
     T.d.core_properties.title = f"{D['proceso']} — Documento de diseño funcional"
 
     # control de cambios
@@ -942,7 +1007,7 @@ def generar(proyecto: Path, salida: Path | None, plantilla_arg: Path | None) -> 
 
     # salida
     if salida is None:
-        salida = proyecto / "entregables" / nombre_word(D["proceso"], D["version"])
+        salida = proyecto / "entregables" / mo.nombre_df_cliente(md_path.read_text(encoding="utf-8"))
     entregados = (proyecto / "proyecto.md").read_text(encoding="utf-8") if (proyecto / "proyecto.md").is_file() else ""
     k = 1
     while salida.exists() and salida.name in entregados:

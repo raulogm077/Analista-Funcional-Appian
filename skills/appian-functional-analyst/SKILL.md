@@ -115,7 +115,7 @@ El `.drawio`, el `.png` y el `.bpmn` de cada proceso y la imagen de cada `.mmd` 
 | **Refactorización** | Hay una propuesta de refactorización (`refactorizacion/propuesta.md`) | Como evolutivo: el DF dice lo que se conserva, lo que cambia y lo nuevo; el técnico baja cada REF a objetos, con «Sustituye a» y la migración de datos |
 | **Actualización** | Ya hay análisis y llega una reunión, un correo o los comentarios al DF | Informe de impacto y cambios puntuales: `actualizacion.md`; un retoque que nadie tiene que aprobar, por su «Camino corto» |
 | **DF del cliente** | Se pide el DF para el cliente sobre la plantilla del equipo, o llega una fuente para un proyecto que lo lleva | `analisis/df-cliente.md` desde las fuentes y, en cada fuente nueva, lo que cambia: «DF del cliente», abajo |
-| **Pantalla suelta** | Alguien explica una pantalla, con o sin captura | Su descripción con `requerimientos-pantallas.md`, en el chat y en el DF del cliente si existe; la ficha PAN y sus historias, en el funcional si existe |
+| **Pantalla suelta** | Alguien explica una pantalla, con o sin captura | La ficha PAN y sus historias, en el chat y en el funcional si existe; si el proyecto lleva DF del cliente, además su descripción con `requerimientos-pantallas.md` en él |
 | **Urgente** | El cliente o el equipo declaran crítico algo de producción | La ficha `impacto/URG-nn.md` y el flujo corto de `urgentes.md`, sin DF ni prototipo propios |
 
 Di el modo al empezar.
@@ -233,9 +233,11 @@ trabajan con el funcional y el técnico, como siempre.
 
 1. Si hay captura, mírala antes de escribir: textos, columnas, botones y valores que no se han dicho. Si
    contradice lo explicado, manda lo explicado y se anota.
-2. Descríbela con `references/requerimientos-pantallas.md`: el inventario, los apartados y el repaso. Un modal que se
-   abre desde la pantalla es otra pantalla. Si el proyecto lleva funcional, además su ficha PAN y sus historias.
-3. Lo que falte (el texto de una confirmación, un mensaje de error) se pregunta antes de cerrar; los
+2. Escribe la ficha PAN y sus historias con el formato del funcional: es lo que espera `appian-prototipos`. Un
+   diálogo que se abre desde la pantalla es otra ficha. Si el proyecto lleva DF del cliente, además su descripción
+   en él con `references/requerimientos-pantallas.md` (el inventario, los apartados y el repaso); si lleva solo el DF
+   del cliente, esa descripción sustituye a la ficha.
+3. Lo que falte (quién ve una acción, el texto de una confirmación) se pregunta antes de cerrar; los
    detalles menores, con la opción más razonable dicha en el texto.
 4. Entrégala en el chat. Si el proyecto ya tiene análisis, la explicación es una fuente más (de chat,
    `ingesta-fuentes.md` §1): catalógala y sigue `df-cliente-construir.md` §2 o `actualizacion.md`, según el documento.
@@ -273,4 +275,4 @@ lo que quede sin verificar es un PT, o un PC si cambia lo que se promete al clie
 | `references/mermaid-diagrams.md` | Diagramas de estados y de datos | Solo si cambia uno de esos diagramas |
 | `references/df-cliente-construir.md` | Al empezar el DF del cliente y con cada fuente nueva para él | Solo §2 |
 | `references/df-cliente-plantilla.md` | Al escribir el DF del cliente | Solo la sección que cambia |
-| `references/requerimientos-pantallas.md` | Al describir una pantalla (DF del cliente, pantalla suelta) | Entero, al describir o cambiar una pantalla |
+| `references/requerimientos-pantallas.md` | Al describir una pantalla del DF del cliente (también la de una pantalla suelta en un proyecto que lo lleva) | Entero, al describir o cambiar una pantalla |

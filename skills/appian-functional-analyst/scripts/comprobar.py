@@ -153,6 +153,8 @@ def comprobar_ids(m):
     rotas = collections.defaultdict(list)
     for d, D in m.docs.items():
         for k, l in enumerate(D.lineas):
+            if k in D.ajenas:   # las filas del DF del cliente en decisiones.md citan lo suyo
+                continue
             for r in mo.ids_en(mo.sin_comentarios(l)):
                 if r not in m.piezas:
                     rotas[r].append(f"{d}{k + 1}")
@@ -623,7 +625,8 @@ def comprobar_para(m, ctx):
 
 def comprobar_versiones(m):
     vf, vt = m.version("F"), m.version("T")
-    filas = [f for _, cab, fs in m.tablas("D", "versiones") for f in fs if f]
+    # las del DF del cliente («DF cliente 1.2») llevan su propia versión
+    filas = [f for _, cab, fs in m.tablas("D", "versiones") for f in fs if f and not f[0].strip().startswith("DF cliente")]
     ultima = None
     if filas:
         mm = re.match(r"v?(\d+)\.(\d+)", filas[-1][0])
@@ -718,6 +721,8 @@ def citas(m, rx):
     out = collections.defaultdict(list)
     for d, D in m.docs.items():
         for i, l in enumerate(D.lineas):
+            if i in D.ajenas:
+                continue
             for x in rx.findall(l):
                 out[x].append(f"{mo.NOMBRE_DOC[d]} l.{i + 1}")
     return out

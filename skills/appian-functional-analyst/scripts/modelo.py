@@ -191,6 +191,10 @@ class Documento:
         self.secciones = []        # (clave, título, ini, fin)
         self.seccion_de_linea = []
         self._secciones()
+        # las secciones del DF del cliente en decisiones.md («Versiones del DF del cliente», «Decisiones del DF del
+        # cliente»): sus filas son de otro documento y lo que citan no son piezas del análisis
+        self.ajenas = {j for _, t, ini, fin in self.secciones if doc == "D" and "df del cliente" in normaliza(t)
+                       for j in range(ini, fin)}
 
     def _secciones(self):
         actual, en_codigo = "", False
@@ -263,6 +267,8 @@ class Proyecto:
             if en_codigo:
                 continue
             sec = D.seccion_de_linea[i]
+            if i in D.ajenas:
+                continue
             mf = RX_FICHA.match(l)
             if ficha and (l.startswith("#") or mf):
                 self._cierra(D, ficha, i)
@@ -534,3 +540,16 @@ def estado_informe(texto):
     «sin cambios»…; "" si no lo dice."""
     est = re.search(r"Estado:\s*([^·\n]+)", "\n".join(texto.splitlines()[:5]))
     return est.group(1).strip() if est else ""
+
+def nombre_df_cliente(texto, version=None):
+    """El nombre del Word del DF del cliente: DF-cliente-<proceso sin tildes ni signos>-v<x.y>.docx, del título y la
+    versión de df-cliente.md. Uno solo para df_cliente_docx.py, que lo escribe, y proyecto.py entregar --df-cliente, que
+    lo busca: si no coinciden, el Word enviado no queda como entregado y la siguiente generación lo sobrescribe."""
+    lineas = re.sub(r"<!--.*?-->", "", texto, flags=re.S).splitlines()
+    proceso = next((x.group(1).strip() for l in lineas[:12] if (x := re.match(r"^#\s+(.+?)(?:\s+[—–-]\s+.*)?$", l))), "")
+    if version is None:
+        version = next((f"{x.group(1)}.{x.group(2)}" for l in lineas[:20]
+                        if (x := re.search(r"Versi[oó]n:\s*v?(\d+)\.(\d+)", l))), "0.1")
+    sin_tildes = "".join(c for c in unicodedata.normalize("NFD", proceso) if unicodedata.category(c) != "Mn")
+    slug = re.sub(r"[^A-Za-z0-9_]+", "-", sin_tildes).strip("-")
+    return f"DF-cliente-{slug or 'proceso'}-v{version}.docx"

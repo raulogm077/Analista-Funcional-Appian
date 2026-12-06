@@ -77,7 +77,8 @@ Una fuente cada vez, en orden de fecha.
    Resumen, siempre, la línea **«Cambia lo aceptado»**: los puntos que reescriben algo 🔒 o ya entregado al cliente,
    para que el analista lo vea antes de la próxima entrega. Si nada lo hace, «Cambia lo aceptado: nada».
 5. **Aplicar**:
-   - antes de tocar nada, la copia de la versión vigente: `proyecto.py copia <p>`;
+   - antes de tocar nada, la copia de la versión vigente: `proyecto.py copia <p> --df-cliente` (sin `--df-cliente`,
+     copia el funcional);
    - se reescribe el bloque con lo nuevo y la cita se suma a su fila de `df-cliente-fuentes.md`
      (`FU-02 00:12:10; FU-06 00:04:30`); si era 🔒 y lo cambia el cliente, sigue 🔒. Un bloque nuevo, fila nueva; uno
      que se borra, sale de la tabla;
@@ -98,7 +99,10 @@ Un retoque que nadie tiene que aprobar (un texto, una etiqueta, el orden de unas
 ## 3. Lo de antes: `decisiones.md`
 
 Una fila D por cada CAMBIA, ANULA, RESPONDE, VALIDA o ALCANCE, con lo nuevo, lo de antes y su cita, y en «Afecta a» el
-bloque del DF con su nombre:
+bloque del DF con su nombre. Van en sus propias secciones de `decisiones.md`, «Versiones del DF del cliente» y
+«Decisiones del DF del cliente», que escribe `proyecto.py version <p> --df-cliente` (con `--decision`, sus filas D): las
+del funcional («Versiones», «Decisiones del cliente») son suyas, y lo que se cita en las del DF del cliente no se
+confunde con sus piezas. VALIDA aquí no marca nada del funcional:
 
 ```markdown
 | D-04 | 2026-10-20 | FU-06 | CAMBIA | Una solicitud puede devolverse dos veces | Una solicitud puede devolverse sin límite [FU-02 00:12:10] | DF 2.2 ACT-03 | Sí |
@@ -116,7 +120,8 @@ python3 <skill>/scripts/df_cliente_docx.py <p>   # entregables/DF-cliente-<proce
   cambios**, con lo que cambió desde la entrega anterior en una frase para el cliente («Se limita a dos el número de
   devoluciones y se añade la prórroga, acordadas el 20/10»). Sale de las D y de los informes de impacto desde la última
   entrega.
-- Nunca se sobrescribe un Word entregado; al enviarlo, `proyecto.py entregar <p> <fichero>` lo apunta.
+- Nunca se sobrescribe un Word entregado; al enviarlo, `proyecto.py entregar <p> --df-cliente` lo apunta (el de la
+  versión; si se envía otro, `--word <fichero>`, de `entregables/`).
 - Antes de enviarlo, quien lo envía lo abre en Word y mira la portada, una actividad, una pantalla y la matriz.
 
 ## 5. Los comentarios del cliente al Word
