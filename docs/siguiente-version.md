@@ -208,6 +208,58 @@ contraste con las release notes están en `Pruebas-plugin/actualizaciones-devmcp
 
 Se empiezan después de terminar las tareas actuales, por indicación de Raúl del 3 de noviembre.
 
+- **Replantear el método de trabajo con lo aprendido en el primer proyecto real de punta a punta.** Petición de Raúl,
+  6-dic: revisar todo lo que enseñó ese proyecto (una migración de IBM BPM a Appian con demo al cliente, del 2 al 6 de
+  diciembre) para decidir cómo plantear el método antes de tocar las skills.
+  - **Qué pasó.** Cuatro días y unas 41 h de trabajo activo de la IA en cuatro sesiones muy largas, dos de ellas con
+    22 y 24 compactaciones de contexto. Las causas, con su origen:
+    - Esperas sin nadie delante. Bajo `/goal`, horas esperando la respuesta a una pregunta o un «adelante», y bucles de
+      «espero a que vuelvas»; otras veces, un falso «esto solo lo puedes hacer tú». [modelo · forma de trabajar]
+    - Cadena de regenerar y volver a verificar. Las issues copian el técnico: un cambio de una línea dejó caducadas 11
+      verificaciones de 4 unidades. [plugin]
+    - No se aplicó la regla de parar (`cambios.md`, «Lo descubierto al construir»): un arreglo que fallaba se reintentó
+      tres veces sin nota, y la IA lo admitió después. La regla solo está en el texto. [plugin · modelo]
+    - Alcance que cambia en marcha: unidades fusionadas, trabajo nuevo dentro de una unidad aprobada y una decisión de
+      negocio que tomó la IA y hubo que deshacer. [forma de trabajar · modelo]
+    - Entorno sin preparar: MFA e inicios de sesión que caducan, sin usuarios de prueba por rol, permisos, y llamadas
+      al Dev MCP sin leer antes su esquema. [entorno · modelo]
+    - Varios métodos apilados sin regla de cuál manda: EGM, equipos de agentes, planes propios y un panel propio.
+      Diagramas, prototipo, DF y capturas no se actualizaron después de construir. [forma de trabajar]
+    - Un prototipo que copiaba la aplicación actual, rechazado seis veces, y una construcción que calcó el prototipo
+      sin recorrer el día de cada perfil. [plugin · modelo]
+  - **Fallos del plugin vistos ahí:**
+    - Comprobado en el código: `aplicacion()` (`issues.py`) toma primero el nombre del inventario `as-is/`. En una
+      migración ese nombre es el de la aplicación antigua, así que la orden de `verificar` que imprime falla.
+    - Según la sesión, sin reproducir: `protege_encargo` avisa de un conflicto cuando unas menciones de contexto solo
+      cambian de issue, con la misma huella.
+    - `qa.py` sale con error («1 pasan, 0 fallan») por un «falla a mano» antiguo, toma un fichero de datos de `qa/`
+      por un guion y da falsos «falla» al repetir con datos ya usados.
+    - `proyecto.py` aprueba y marca construida sin avisar de que los diagramas, las capturas o el DF son anteriores.
+  - **Ideas de superpowers (v7.0.2) y del agent-skills de Addy Osmani (v0.6.19).** Los dos admiten que una regla en
+    texto no obliga; lo que obliga son los scripts y los hooks. Para estudiar:
+    - el tope de tres intentos como campo de la nota, no como prosa;
+    - issues como índice extraído por script, no como copia;
+    - avisar con git de los documentos que se han quedado viejos al marcar una unidad construida;
+    - en el trabajo desatendido, una lista cerrada de motivos para parar: lo técnico se decide y se apunta, y lo de
+      negocio queda como pregunta abierta, sin esperar;
+    - el tamaño de cada `SKILL.md`. Según las notas de superpowers (#2481), sin comprobar en la documentación de Claude
+      Code, tras compactar cada skill se vuelve a cargar cortada a 20.000 caracteres; cuatro de las nuestras lo pasan
+      (`appian-prototipos`, `appian-reverse-engineering`, `appian-best-practices` y `appian-diagramas-bpmn`);
+    - probar cada regla antes contra un control sin ella.
+    Descartado: el tono de «EXTREMELY IMPORTANT» y las tablas de excusas, un revisor por tarea, que la IA decida lo de
+    negocio y las skills largas. Ninguno de los dos resuelve el entorno de Appian (MFA, usuarios por rol, permisos), el
+    falso «solo lo puedes hacer tú» ni la fusión de unidades.
+  - **Acuerdos de Raúl.** «No quiero añadir burocracia innecesaria»; quizá baste con obligar a actualizar la
+    documentación cuando una EV esté hecha y probada. Hace falta un método para cuando lo construido no sale como se
+    acordó. Las pruebas no pueden depender de él: un inventario de usuarios de prueba. El objetivo del prototipo no es
+    replicar lo que hay.
+  - **Qué hacer.** Repasar estas lecciones junto con el autoanálisis que hizo el propio proyecto el 6-dic y sus notas
+    de lecciones, que están en su carpeta y no se suben. Clasificar cada una por su origen y decidir cuál va a un
+    script, cuál al texto y cuál se descarta. Plantear el método en `docs/diseno/` antes de cambiar las skills y medir
+    cada cambio con un proyecto de prueba y el plugin cargado.
+  - **Resultado esperado:** un planteamiento del método acordado con Raúl, con cada cambio justificado por un fallo
+    observado, y la lista de arreglos concretos del plugin. [Raúl y sesión · diseño]
+
 - **Versión 26.10: lo que queda.** El contraste de versiones, bundle, skill oficial, documentación y herramientas, y
   la corrección de lo obsoleto en las buenas prácticas y en las divergencias, se hizo el 4-nov (paso 3 bis;
   `evaluaciones.md`). Queda probar las capacidades en un entorno Appian 26.10 real cuando lo haya. Ahí, mirar si el
