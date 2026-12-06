@@ -519,7 +519,7 @@ def peso_pc(m, p):
     citas = 0
     for d, D in m.docs.items():
         for i, l in enumerate(D.lineas):
-            if d == "F" and D.seccion_de_linea[i] == "11":
+            if (d == "F" and D.seccion_de_linea[i] == "11") or i in D.ajenas:
                 continue
             if p.id in mo.ids_en(mo.sin_comentarios(l)):
                 citas += 1

@@ -1181,6 +1181,10 @@ def nombres_de_tramos(drawio, proceso):
     return out
 
 
+def ancho_recorte(ruta):
+    return unpack(">I", pathlib.Path(ruta).read_bytes()[16:20])[0]
+
+
 def ancho_png(ruta):
     return unpack(">I", pathlib.Path(ruta).read_bytes()[16:20])[0]
 
@@ -1585,6 +1589,30 @@ def main():
               "crear: .drawio, .png y .json")
         sidecar = json.loads((tmp / "solicitud.json").read_text(encoding="utf-8"))
         check(sidecar.get("colocacion", {}).get("modo") == "automatica", "crear: colocación automática con huella")
+        # actividades: un PNG por actividad pedida, con el nombre del texto, y aviso de la que no está
+        act = tmp / "actividades"
+        out = run("actividades", d, "-o", act, "--nombre", "Registrar solicitud", "--nombre", "Revisar documentación",
+                  "--nombre", "No existe", esperado=1)
+        hechos = sorted(p.name for p in act.glob("*.png")) if act.is_dir() else []
+        check(hechos == ["registrar-solicitud.png", "revisar-documentacion.png"] and "«No existe»" in out
+              and all(100 < ancho_recorte(act / n) < 1200 for n in hechos),
+              "actividades: un PNG por actividad pedida, recortada del flujo, y aviso de la que no está")
+        sys.path.insert(0, str(SCRIPTS)); import navegador as nav
+        caja = {"id": "a", "x": 100, "y": 100, "w": 120, "h": 60}
+        otras = [{"id": "rol", "x": 80, "y": 90, "w": 70, "h": 20},        # chip montado sobre el borde
+                 {"id": "paso", "x": 200, "y": 92, "w": 50, "h": 20},
+                 {"id": "carril", "x": 0, "y": 0, "w": 900, "h": 300},     # la contiene entera: no
+                 {"id": "lejos", "x": 400, "y": 100, "w": 120, "h": 60}]
+        check(sorted(o["id"] for o in nav.pegadas(caja, otras)) == ["paso", "rol"],
+              "actividades: el recorte lleva lo que se monta sobre la caja (su rol, su paso), no el carril ni lo de al lado")
+        check(nav.escala_que_cabe(2, 3000, 800) == 2 and nav.escala_que_cabe(2, 9206, 1400) * 9230 <= nav.LADO_MAXIMO
+              and nav.escala_que_cabe(2, 30000, 900) < 1,
+              "png: un diagrama muy ancho baja la escala para salir entero (Chrome corta y repite por encima de 16.384 px)")
+        svg = tmp / "solicitud-grande.svg"
+        run("svg", d, "-o", svg)
+        texto_svg = svg.read_text(encoding="utf-8") if svg.exists() else ""
+        check(texto_svg.startswith("<?xml") and "<svg" in texto_svg and "viewBox" in texto_svg
+              and "Registrar solicitud" in texto_svg, "svg: el diagrama en SVG, con su tamaño y sus textos")
         leido = json.loads(run("leer", d).split("\naviso")[0])
         base = json.loads(EJEMPLO.read_text(encoding="utf-8"))
         sys.path.insert(0, str(SCRIPTS)); import drawio_modelo as dm

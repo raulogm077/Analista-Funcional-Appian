@@ -96,6 +96,11 @@ Historias agrupadas por área (`### Área`). Cada una:
    criterios que ya estaban escritos de otra forma (un análisis anterior, el DF del cliente) se quedan como están
    y se reescriben así cuando cambian.
 
+Cada registro con ficha tiene, además, su **historia general** («Consultar la ficha de la solicitud»), aunque nadie la
+pida: la estructura del registro, con un criterio para la cabecera (qué datos, estado y botones muestra), otro para las
+secciones (cuáles y en qué orden) y otro para la que está abierta al entrar, en la ficha y en la tarea. Lo de cada
+sección va en su historia.
+
 ```markdown
 **HU-03 — Subsanar una solicitud** <!-- ✅ FU-01 00:15:30 -->
 

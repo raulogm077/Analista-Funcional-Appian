@@ -18,7 +18,12 @@ Genera en la carpeta de salida:
   FU-01-<nombre>.md …   el contenido de cada fuente
   indice.md            tabla de fuentes, palabras y selección explícita de duplicadas
   indice.json          estado para mantener los IDs entre ejecuciones
-  adjuntos/FU-xx/       adjuntos de los correos .eml
+  adjuntos/FU-xx/       adjuntos de los correos .eml e imágenes de un Word (01.png…, marcadas en su texto)
+
+Una transcripción de Teams descargada en Word («Hablante   0:04» o solo «0:18» antes de cada intervención) es una
+Transcripción: pasa al formato «[00:00:04] Hablante:», sin las fotos de los hablantes, y si el nombre no lleva fecha,
+toma la de su cabecera. Con --una-fuente, un prototipo en código (.tsx, .jsx) añade los textos de pantalla de cada
+componente.
 
 Volver a ejecutarlo con fuentes nuevas conserva los IDs de las ya catalogadas
 (se reconocen por contenido) y numera las nuevas a continuación.
@@ -99,8 +104,29 @@ def rels(z, path):
 
 # ---------------------------------------------------------------- lectores
 
-def read_docx(path):
+def read_docx(path, img_dir=None):
+    """Texto de un Word, con títulos y tablas. Las imágenes incrustadas (capturas de pantallas, flujos) se guardan en
+    img_dir (adjuntos/FU-xx/) en el orden en que aparecen y quedan marcadas en el texto donde están."""
     z = zipfile.ZipFile(path)
+    rels = {}
+    if "word/_rels/document.xml.rels" in z.namelist():
+        for r in ET.fromstring(z.read("word/_rels/document.xml.rels")):
+            rels[r.get("Id")] = r.get("Target", "")
+    imagenes = {}   # la imagen del paquete → su fichero en img_dir: la que se repite se guarda una vez
+
+    def imagen(rid):
+        destino = rels.get(rid, "")
+        nombre = "word/" + destino.lstrip("/").removeprefix("word/") if destino else ""
+        if nombre not in z.namelist():
+            return ""
+        nueva = nombre not in imagenes
+        fichero = imagenes.setdefault(nombre, f"{len(imagenes) + 1:02d}{pathlib.PurePosixPath(nombre).suffix.lower()}")
+        if img_dir is not None:
+            if nueva:
+                img_dir.mkdir(parents=True, exist_ok=True)
+                (img_dir / fichero).write_bytes(z.read(nombre))
+            return f"_[imagen adjuntos/{img_dir.name}/{fichero}: si es una pantalla o un flujo, revísala con Read]_"
+        return "_[imagen: si es una pantalla o un flujo, revísala visualmente]_"
     styles = {}
     if "word/styles.xml" in z.namelist():
         for s in ET.fromstring(z.read("word/styles.xml")).findall("w:style", NS):
@@ -117,6 +143,10 @@ def read_docx(path):
                 parts.append("\t")
             elif tag in ("br", "cr"):
                 parts.append("\n")
+            elif tag == "blip" and imagenes is not None:
+                marca = imagen(el.get(f"{{{RNS}}}embed"))
+                if marca:
+                    parts.append(f"\n{marca}\n")
         return "".join(parts).strip()
 
     body = ET.fromstring(z.read("word/document.xml")).find("w:body", NS)
@@ -136,10 +166,102 @@ def read_docx(path):
             rows = [[ptext(tc) for tc in tr.findall("w:tc", NS)] for tr in el.findall("w:tr", NS)]
             out.append(md_table(rows))
     notas, n_com, n_cambios = docx_revision(z, body, styles)
-    detalle = f"{paras} párrafos" + (f", {n_com} comentarios" if n_com else "") + (f", {n_cambios} cambios marcados" if n_cambios else "")
+    detalle = (f"{paras} párrafos" + (f", {n_com} comentarios" if n_com else "")
+               + (f", {n_cambios} cambios marcados" if n_cambios else "")
+               + (f", {len(imagenes)} {'imagen' if len(imagenes) == 1 else 'imágenes'}"
+                  + (f" en adjuntos/{img_dir.name}/" if img_dir is not None else "") if imagenes else ""))
     return "\n\n".join(out + notas), detalle
 
 
+TS = r"\d{1,2}:\d{2}(?::\d{2})?"
+# Cómo empieza una intervención en cada exportación: (expresión, grupo de la hora, grupo del hablante, grupo del texto)
+FORMAS_TURNO = (
+    (re.compile(rf"^\[({TS})\]\s+([^:\n\[\]]{{2,60}}):[ \t]*(.*)$"), 1, 2, 3),   # [00:00:04] Hablante: (texto)
+    (re.compile(rf"^\[({TS})\][ \t]*(.*)$"), 1, None, 2),                          # [00:00:18] (texto)
+    (re.compile(rf"^(\S[^\n]{{1,60}}?)[ \t]{{2,}}({TS})$"), 2, 1, None),           # Hablante   0:04 (Teams en Word)
+    (re.compile(rf"^({TS})$"), 1, None, None),                                     # 0:18 (Teams en Word, sin hablantes)
+)
+RX_RUIDO = re.compile(r"ha (iniciado|detenido) la transcripción|^_\[imagen [^\]\n]*\]_$")
+MESES_ES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre",
+            "noviembre", "diciembre")
+
+
+def hhmmss(t):
+    partes = [int(x) for x in t.split(":")]
+    h, m, s = ([0] + partes)[-3:]
+    return f"{h:02d}:{m:02d}:{s:02d}"
+
+
+def formato_transcripcion(turnos):
+    """El formato único de toda transcripción, venga de donde venga: una intervención por párrafo,
+    «[00:14:32] Hablante: texto» o, sin hablante, «[00:14:32] texto»; las seguidas del mismo hablante, juntas."""
+    juntos = []
+    for t, quien, texto in turnos:
+        if juntos and quien and juntos[-1][1] == quien:
+            juntos[-1][2] = f"{juntos[-1][2]} {texto}".strip()
+        else:
+            juntos.append([t, quien, texto])
+    return "\n\n".join(f"[{t}] {q + ': ' if q else ''}{x}".rstrip() for t, q, x in juntos), juntos
+
+
+def transcripcion(body):
+    """Una transcripción en texto o en Word, en cualquiera de las formas de FORMAS_TURNO, pasada al formato único
+    (formato_transcripcion). Lo de antes de la primera intervención (título, fecha, duración) se queda como cabecera; se
+    quitan los avisos de Teams («ha iniciado la transcripción») y las fotos de los hablantes. None si no lo es."""
+    lineas = body.replace("\r\n", "\n").split("\n")
+    forma = max(FORMAS_TURNO, key=lambda f: sum(1 for l in lineas if f[0].match(l.strip())))
+    if sum(1 for l in lineas if forma[0].match(l.strip())) < 5:
+        return None
+    rx, g_t, g_q, g_x = forma
+    # una hora suelta puede ser de una agenda o un chat («10:30», «Ana   10:32», «[10:32] Ana:»): solo es una
+    # transcripción si sus marcas cuentan desde el principio de la reunión, que empiezan cerca de 0 y no vuelven atrás
+    segs = [sum(int(x) * 60 ** k for k, x in enumerate(reversed(rx.match(l.strip()).group(g_t).split(":"))))
+            for l in lineas if rx.match(l.strip())]
+    if segs[0] > 300 or any(b < a for a, b in zip(segs, segs[1:])):
+        return None
+    cabecera, turnos = [], []
+    for l in lineas:
+        l = l.strip()
+        if not l or RX_RUIDO.search(l):
+            continue
+        m = rx.match(l)
+        if m:
+            turnos.append([hhmmss(m.group(g_t)), m.group(g_q).strip() if g_q else "", m.group(g_x).strip() if g_x else ""])
+        elif turnos:
+            turnos[-1][2] = f"{turnos[-1][2]} {l}".strip()
+        else:
+            cabecera.append(l)
+    texto, juntos = formato_transcripcion(turnos)
+    hablantes = {q for _, q, _ in juntos if q}
+    detalle = (f"{len(juntos)} intervenciones, {len(hablantes)} participantes" if hablantes
+               else "sin hablantes identificados")
+    cab = body[:1500]
+    d = re.search(r"(\d+)\s*h\s*(\d+)\s*min(?:\s*(\d+)\s*s)?|^(\d+)\s*min\s*(\d+)\s*s", cab, re.M)
+    dur = re.search(rf"^Duración[^:\n]*:\s*({TS})", cab, re.I | re.M)
+    if dur:
+        duracion = hhmmss(dur.group(1))
+    elif d:
+        h, m, s_ = (int(d.group(1)), int(d.group(2)), int(d.group(3) or 0)) if d.group(1) else (0, int(d.group(4)), int(d.group(5)))
+        duracion = f"{h:02d}:{m:02d}:{s_:02d}"
+    else:
+        duracion = turnos[-1][0]
+    return "\n\n".join(cabecera + [texto]), f"duración {duracion}, {detalle}"
+
+
+def fecha_contenido(body):
+    """La fecha que da la cabecera de una transcripción («20260729_…» en el título o «29 de julio de 2026»), para
+    cuando el nombre del fichero no la lleva: la del fichero es la de la descarga, no la de la reunión."""
+    cab = body[:1500]
+    m = re.search(r"(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])(?!\d)", cab)
+    if m:
+        return "-".join(m.groups())
+    m = re.search(r"(\d{1,2}) de (" + "|".join(MESES_ES) + r") de (20\d{2})", cab, re.I)
+    if m:
+        return f"{m.group(3)}-{MESES_ES.index(m.group(2).lower()) + 1:02d}-{int(m.group(1)):02d}"
+    return None
+
+
+RNS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 RX_PIEZA = re.compile(r"^~*((?:ACT|ESC|HU|RB|PAN|AV|DOC|INT|PC|DT|PT)-\d+)")
 
 
@@ -268,7 +390,7 @@ def read_xlsx(path):
                 rows.append([cells.get(i, "") for i in range(max(cells) + 1)])
         extra = f"\n\n_[{len(rows) - MAX_ROWS} filas más no incluidas]_" if len(rows) > MAX_ROWS else ""
         out.append(f"## Hoja «{sh.get('name')}»\n\n" + md_table(rows[:MAX_ROWS]) + extra)
-    return "\n\n".join(out), f"{nsheets} hojas"
+    return "\n\n".join(out), f"{nsheets} {'hoja' if nsheets == 1 else 'hojas'}"
 
 
 def read_pdf(path):
@@ -447,7 +569,8 @@ def read_drawio(path):
                 edges.append([label(cells.get(c.get("source"))) or "?", label(cells.get(c.get("target"))) or "?", txt])
         total += len(nodes) - 1
         out.append(f"## Página «{name}»\n\n### Elementos\n\n{md_table(nodes)}\n\n### Conexiones\n\n{md_table(edges)}")
-    return "\n\n".join(out), f"{total} elementos"
+    # Con varias páginas (la vigente y una copia antigua, o un flujo por fase) hay que saber cuál vale
+    return "\n\n".join(out), f"{total} elementos" + (f" en {len(out)} páginas" if len(out) > 1 else "")
 
 
 def read_vsdx(path):
@@ -566,8 +689,6 @@ def convert(path, out_dir, fid):
         elif ext in (".txt", ".md"):
             body = path.read_text(encoding="utf-8-sig", errors="replace"); kind = "Texto"
             detail = f"{body.count(chr(10)) + 1} líneas"
-            turns = re.findall(r"^\[(\d{1,2}:\d{2}:\d{2})\] ([^:\n]{2,60}):\s*$", body, re.M)
-            stamps = re.findall(r"^\[(\d{1,2}:\d{2}:\d{2})\]", body, re.M)
             chat = re.search(r"^Tipo de fuente:\s*(chat|aprobaci[oó]n)\b", body[:2000], re.I | re.M)
             if chat:  # lo pegado en el chat o la aprobación del jefe de proyecto: quién y cuándo, de la cabecera
                 kind = "Chat" if chat.group(1).lower() == "chat" else "Aprobación"
@@ -576,18 +697,37 @@ def convert(path, out_dir, fid):
                 f = re.search(r"^Fecha:\s*(?:(\d{4})-(\d{2})-(\d{2})|(\d{1,2})/(\d{1,2})/(\d{4}))", body[:2000], re.M)
                 fecha_cabecera = (f"{f.group(1)}-{f.group(2)}-{f.group(3)}" if f and f.group(1) else
                                   f"{f.group(6)}-{int(f.group(5)):02d}-{int(f.group(4)):02d}" if f else None)
-            elif len(turns) >= 5:  # transcripción exportada (Teams, Stream, Otter…) con «[hh:mm:ss] Hablante:»
+            elif len(re.findall(r"^\[\d{1,2}:\d{2}:\d{2}\]", body, re.M)) >= 5:
+                # ya trae «[hh:mm:ss]» (con hablantes o sin ellos): se guarda tal cual, como llega
                 kind = "Transcripción"
-                detail = f"{len(turns)} intervenciones, {len({s for _, s in turns})} participantes"
-            elif len(stamps) >= 5 or re.search(r"^Tipo de fuente:.*transcripci", body[:2000], re.I | re.M):
-                # transcripción automática sin hablantes («[hh:mm:ss]» en su línea): duración de la cabecera o de la última marca
-                kind = "Transcripción"
-                dur = re.search(r"^Duración[^:\n]*:\s*(\d{1,2}:\d{2}(?::\d{2})?)", body[:2000], re.I | re.M)
-                detail = f"duración {dur.group(1) if dur else (stamps[-1] if stamps else '¿?')}, sin hablantes identificados"
-            if kind == "Transcripción":
                 fecha_cabecera = fecha_transcripcion(body)
+                turnos = re.findall(r"^\[(\d{1,2}:\d{2}:\d{2})\] ([^:\n\[\]]{2,60}):", body, re.M)
+                if len(turnos) >= 5:
+                    detail = f"{len(turnos)} intervenciones, {len({q for _, q in turnos})} participantes"
+                else:
+                    stamps = re.findall(r"^\[(\d{1,2}:\d{2}:\d{2})\]", body, re.M)
+                    dur = re.search(r"^Duración[^:\n]*:\s*(\d{1,2}:\d{2}(?::\d{2})?)", body[:2000], re.I | re.M)
+                    detail = f"duración {dur.group(1) if dur else stamps[-1]}, sin hablantes identificados"
+            elif transcripcion(body):  # en otra forma («Hablante   0:04», «0:18»…): al formato único
+                fecha_cabecera = fecha_transcripcion(body)   # del texto original, antes del formato único
+                body, detail = transcripcion(body)
+                kind = "Transcripción"
+            elif re.search(r"^Tipo de fuente:.*transcripci", body[:2000], re.I | re.M):
+                kind = "Transcripción"
+                fecha_cabecera = fecha_transcripcion(body)
+                dur = re.search(r"^Duración[^:\n]*:\s*(\d{1,2}:\d{2}(?::\d{2})?)", body[:2000], re.I | re.M)
+                detail = (f"duración {dur.group(1)}, sin hablantes identificados" if dur
+                          else "sin marcas de tiempo, sin hablantes identificados")
         elif ext == ".docx":
-            body, detail = read_docx(path); kind = "Documento Word"
+            body, detail = read_docx(path, out_dir / "adjuntos" / fid); kind = "Documento Word"
+            tr = transcripcion(body)
+            if tr:  # la de Teams descargada en Word: una transcripción más, con la fecha de su cabecera; sus
+                # imágenes son las fotos de los hablantes, no se guardan
+                body, detail = tr
+                shutil.rmtree(out_dir / "adjuntos" / fid, ignore_errors=True)
+                kind = "Transcripción"
+                fecha_cabecera = fecha_transcripcion(body) or (
+                    fecha_contenido(body) if not re.search(r"20\d{2}[-_]?\d{2}[-_]?\d{2}", path.name) else None)
         elif ext == ".pptx":
             body, detail = read_pptx(path); kind = "Presentación"
         elif ext == ".xlsx":
@@ -613,7 +753,7 @@ def convert(path, out_dir, fid):
     if body is not None and not body.strip():
         body, detail = None, f"no leído: sin texto extraíble ({detail}); revisa el original"
     m = re.search(r"(20\d{2})[-_]?(0[1-9]|1[0-2])[-_]?(0[1-9]|[12]\d|3[01])(?!\d)", path.name)
-    if m and ext not in (".eml", ".msg"):  # fecha en el nombre (p. ej. grabaciones de Teams): mejor que la del fichero
+    if m and ext not in (".eml", ".msg") and not (ext == ".docx" and fecha_cabecera):  # fecha en el nombre (p. ej. grabaciones de Teams): mejor que la del fichero
         date = "-".join(m.groups())
     return body, kind, detail, fecha_cabecera or date
 
@@ -654,8 +794,47 @@ def una_fuente(carpeta):
         rows.append([f"{carpeta.name}/{f.relative_to(carpeta).as_posix()}", titulo or f.suffix[1:].upper()])
     body = ("Una sola fuente: lo que se cita de ella lleva su ID dentro de la cita («[FU-nn H-SEG-01]»).\n\n"
             "## Documentos\n\n" + md_table(rows))
+    textos = textos_prototipo(carpeta, docs)
+    if textos:
+        body += textos
     fecha = max((f.stat().st_mtime for f in docs), default=carpeta.stat().st_mtime)
     return docs, body, f"{len(docs)} documentos", datetime.datetime.fromtimestamp(fecha).strftime("%Y-%m-%d")
+
+
+RX_TEXTO_JSX = re.compile(r""">([^<>{}]*[A-Za-zÁÉÍÓÚáéíóúñÑ][^<>{}]*)<|(['"`])((?:(?!\2)[^<>{}\n]){2,200}?)\2""")
+
+
+def textos_jsx(codigo):
+    """Los textos que ve el usuario en un componente React (.tsx, .jsx): el texto entre etiquetas y los literales con
+    palabras (etiquetas, títulos, opciones, mensajes), en orden y sin repetir. Fuera clases CSS, imports y rutas."""
+    codigo = re.sub(r"""className=\{?["'`][^"'`]*["'`]\}?""", "", codigo)
+    codigo = re.sub(r"^\s*import .*$", "", codigo, flags=re.M)
+    vistos, out = set(), []
+    for m in RX_TEXTO_JSX.finditer(codigo):
+        t = " ".join((m.group(1) or m.group(3) or "").split())
+        if (not t or t in vistos or "=>" in t or re.match(r"^(https?:|[a-z][\w\-]*$|#|\.|/|@|\w+\.\w+$)", t)
+                or not re.search(r"[A-Za-zÁÉÍÓÚáéíóúñÑ]{3,}", t)):
+            continue
+        vistos.add(t)
+        out.append(t)
+    return out
+
+
+def textos_prototipo(carpeta, docs):
+    """Un prototipo en código (Figma Make, React): los textos visibles de cada componente, para citarlos por su nombre
+    («[FU-01 CrearTramiteModal]») sin leer el código. Las librerías de componentes (components/ui/) no se listan."""
+    filas = []
+    for f in docs:
+        rel = f.relative_to(carpeta).as_posix()
+        if f.suffix.lower() not in (".tsx", ".jsx") or "/ui/" in f"/{rel}" or "node_modules" in rel:
+            continue
+        t = textos_jsx(f.read_text(encoding="utf-8", errors="replace"))
+        if t:
+            filas.append(f"### {f.stem}\n\n{rel}\n\n" + " · ".join(t))
+    if not filas:
+        return ""
+    return ("\n\n## Textos de pantalla del prototipo\n\nLo que ve el usuario en cada componente, en orden. Los datos de "
+            "ejemplo también salen: no son reglas.\n\n" + "\n\n".join(filas))
 
 
 def generated(f, out):

@@ -212,21 +212,41 @@ _JS_PINTAR = """(xml) => new Promise(ok => {
 })"""
 
 
+# Chrome no captura bien una imagen de más de unos 16.384 px de lado: la corta y repite el principio. Por encima de
+# este límite, el PNG se pinta con menos escala, entero.
+LADO_MAXIMO = 16000
+
+
+def escala_que_cabe(escala, ancho, alto):
+    """La escala del PNG para que ningún lado pase de LADO_MAXIMO píxeles (dos decimales, hacia abajo)."""
+    lado = max(ancho, alto) + 24
+    return escala if lado * escala <= LADO_MAXIMO else int(LADO_MAXIMO / lado * 100) / 100
+
+
 def pintar_pngs(trabajos):
-    """[(xml del modelo, destino, escala)]: el PNG de cada uno, en una sola sesión del navegador."""
+    """[(xml del modelo, destino, escala)]: el PNG de cada uno, en una sola sesión del navegador. Un diagrama muy grande
+    sale con menos escala (escala_que_cabe), para que salga entero."""
     sp = _playwright()
     visor = VIEWER_JS.read_text(encoding="utf-8")
     with sp() as p:
         b = _launch(p)
         try:
             res, paginas = [], {}      # una página por escala, con el visor ya cargado
-            for xml_modelo, destino, escala in trabajos:
+
+            def pintar(xml_modelo, escala):
                 if escala not in paginas:
                     paginas[escala] = _pagina(p, escala=escala, navegador=b)[1]
                     paginas[escala].add_script_tag(content=visor)
                 pg = paginas[escala]
                 pg.evaluate("() => { document.getElementById('out').innerHTML = ''; }")
-                res.append(pg.evaluate(_JS_PINTAR, xml_modelo))
+                return pg, pg.evaluate(_JS_PINTAR, xml_modelo)
+
+            for xml_modelo, destino, escala in trabajos:
+                pg, medida = pintar(xml_modelo, escala)
+                cabe = escala_que_cabe(escala, medida["ancho"], medida["alto"])
+                if cabe != escala:
+                    pg, medida = pintar(xml_modelo, cabe)
+                res.append(medida)
                 pg.locator("#out > div").screenshot(path=str(destino))
             return res
         finally:
@@ -235,3 +255,101 @@ def pintar_pngs(trabajos):
 
 def pintar_png(xml_modelo, destino, escala=2):
     return pintar_pngs([(xml_modelo, destino, escala)])[0]
+
+
+_JS_SVG = """() => {
+  const div = document.querySelector('#out > div'), svg = div.querySelector('svg').cloneNode(true);
+  const w = div.style.width, h = div.style.height;
+  svg.setAttribute('width', w); svg.setAttribute('height', h);
+  svg.setAttribute('viewBox', '0 0 ' + parseFloat(w) + ' ' + parseFloat(h));
+  svg.removeAttribute('style');
+  const fondo = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  fondo.setAttribute('width', '100%'); fondo.setAttribute('height', '100%'); fondo.setAttribute('fill', '#ffffff');
+  svg.insertBefore(fondo, svg.firstChild);
+  return new XMLSerializer().serializeToString(svg);
+}"""
+
+
+def pintar_svg(xml_modelo, destino):
+    """El diagrama en SVG, para abrirlo aparte (en el navegador) y ampliarlo sin perder nitidez."""
+    sp = _playwright()
+    with sp() as p:
+        b, pg = _pagina(p, escala=1)
+        try:
+            pg.add_script_tag(content=VIEWER_JS.read_text(encoding="utf-8"))
+            res = pg.evaluate(_JS_PINTAR, xml_modelo)
+            cabecera = '<?xml version="1.0" encoding="UTF-8"?>' + chr(10)
+            with open(destino, "w", encoding="utf-8", newline="\n") as f:
+                f.write(cabecera + pg.evaluate(_JS_SVG))
+            return res
+        finally:
+            cerrar(b)
+
+
+# ---------------------------------------------------------------- recorte de cada actividad
+_JS_CELDAS = """(xml) => new Promise(ok => {
+  const out = document.getElementById('out'); out.innerHTML = '';
+  const div = document.createElement('div'); out.appendChild(div);
+  const graph = new Graph(div);
+  graph.setEnabled(false); graph.foldingEnabled = false;
+  const node = mxUtils.parseXml(xml).documentElement;
+  new mxCodec(node.ownerDocument).decode(node, graph.getModel());
+  const b = graph.getGraphBounds();
+  graph.view.setTranslate(-b.x + 12, -b.y + 12);
+  div.style.width = Math.ceil(b.width + 24) + 'px'; div.style.height = Math.ceil(b.height + 24) + 'px';
+  setTimeout(() => {
+    const r = div.getBoundingClientRect(), cs = [];
+    for (const id in graph.model.cells) {
+      const c = graph.model.cells[id];
+      if (!graph.model.isVertex(c)) continue;
+      const s = graph.view.getState(c); if (!s) continue;
+      cs.push({id, label: String(graph.convertValueToString(c) || ''), style: c.style || '',
+               x: r.left + window.scrollX + s.x, y: r.top + window.scrollY + s.y, w: s.width, h: s.height});
+    }
+    window.__solo = (ids) => graph.view.states.visit((k, st) => {
+      const ver = !ids || ids.includes(st.cell.id);
+      for (const x of [st.shape, st.text]) if (x && x.node) x.node.style.visibility = ver ? '' : 'hidden';
+    });
+    ok(cs);
+  }, 400);
+})"""
+
+
+def pegadas(f, formas, tolerancia=4):
+    """Las formas que se montan sobre `f` sin contenerla (las etiquetas y chips de una actividad: su rol, su paso, un
+    icono); los carriles y los contenedores, que la contienen entera, no."""
+    out = []
+    for o in formas:
+        if o["id"] == f["id"]:
+            continue
+        cruza = (o["x"] < f["x"] + f["w"] + tolerancia and o["x"] + o["w"] > f["x"] - tolerancia
+                 and o["y"] < f["y"] + f["h"] + tolerancia and o["y"] + o["h"] > f["y"] - tolerancia)
+        contiene = (o["x"] <= f["x"] and o["y"] <= f["y"] and o["x"] + o["w"] >= f["x"] + f["w"]
+                    and o["y"] + o["h"] >= f["y"] + f["h"])
+        if cruza and not contiene and o["w"] * o["h"] < 2 * f["w"] * f["h"]:
+            out.append(o)
+    return out
+
+
+def recortar_celdas(xml_modelo, elegir, margen=8, escala=2):
+    """Pinta la página con el visor de draw.io y guarda un PNG por cada forma que diga `elegir`: recibe las formas
+    pintadas ([{id, label, style, x, y, w, h}]) y devuelve [(forma, destino)]. Cada recorte lleva la forma y las que se
+    montan sobre ella (`pegadas`), sin las flechas ni el resto. Devuelve esa misma lista."""
+    sp = _playwright()
+    with sp() as p:
+        b, pg = _pagina(p, escala=escala)
+        try:
+            pg.add_script_tag(content=VIEWER_JS.read_text(encoding="utf-8"))
+            formas = pg.evaluate(_JS_CELDAS, xml_modelo)
+            hechos = elegir(formas)
+            for f, destino in hechos:   # con sus chips, sin las flechas ni las demás formas
+                grupo = [f] + pegadas(f, formas)
+                x0, y0 = min(o["x"] for o in grupo), min(o["y"] for o in grupo)
+                x1, y1 = max(o["x"] + o["w"] for o in grupo), max(o["y"] + o["h"] for o in grupo)
+                pg.evaluate("(ids) => window.__solo(ids)", [o["id"] for o in grupo])
+                pg.screenshot(path=str(destino), full_page=True,
+                              clip={"x": max(0, x0 - margen), "y": max(0, y0 - margen),
+                                    "width": x1 - x0 + 2 * margen, "height": y1 - y0 + 2 * margen})
+            return hechos
+        finally:
+            cerrar(b)

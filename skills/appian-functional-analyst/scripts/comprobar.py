@@ -6,6 +6,9 @@ Uso (<p> es la carpeta del proyecto o su carpeta analisis/):
   comprobar.py <p> --impacto impacto/FU-04.md --fuentes fuentes/        informe listo, antes de aplicar
   comprobar.py <p> --anterior versiones/v1.1 [--impacto impacto/FU-04.md]   después de aplicar
   comprobar.py <p> --impacto impacto/FU-04.md        informe «Estado: sin cambios»: no hay versión nueva ni copia
+  comprobar.py <p> --df-cliente      el DF del cliente: lo citado por su nombre existe (pantallas, reglas comunes,
+                                     ACT-nn, NOT-nn), sin IDs internos a la vista y con «Ver …» en cada página y
+                                     sección de la matriz. Sin funcional.md, es lo que se comprueba
 
 Errores (✗, salida 1) y avisos (·):
   - estructura: los apartados de cada fichero con su número;
@@ -150,6 +153,8 @@ def comprobar_ids(m):
     rotas = collections.defaultdict(list)
     for d, D in m.docs.items():
         for k, l in enumerate(D.lineas):
+            if k in D.ajenas:   # las filas del DF del cliente en decisiones.md citan lo suyo
+                continue
             for r in mo.ids_en(mo.sin_comentarios(l)):
                 if r not in m.piezas:
                     rotas[r].append(f"{d}{k + 1}")
@@ -620,7 +625,8 @@ def comprobar_para(m, ctx):
 
 def comprobar_versiones(m):
     vf, vt = m.version("F"), m.version("T")
-    filas = [f for _, cab, fs in m.tablas("D", "versiones") for f in fs if f]
+    # las del DF del cliente («DF cliente 1.2») llevan su propia versión
+    filas = [f for _, cab, fs in m.tablas("D", "versiones") for f in fs if f and not f[0].strip().startswith("DF cliente")]
     ultima = None
     if filas:
         mm = re.match(r"v?(\d+)\.(\d+)", filas[-1][0])
@@ -647,6 +653,54 @@ SITUACIONES = ("nuevo", "modifica", "existe", "sustituye")
 objetos_celda = un.objetos_celda
 
 
+# ------------------------------------------------------------------ DF del cliente
+RX_PANTALLA = re.compile(r'pantalla\s+["“«]([^"”»\n]+)["”»]', re.I)
+RX_REGLA = re.compile(r'regla común\s+["“«]([^"”»\n]+)["”»]', re.I)
+RX_INTERNOS = re.compile(r"\b(?:FU|PC|PT|HU|PAN|Q|D)-\d+\b")
+
+
+def comprobar_df_cliente(ruta):
+    """El DF del cliente (references/df-cliente-plantilla.md), lo que se puede comprobar sin entenderlo: lo que cita por
+    su nombre existe (pantallas, reglas comunes, actividades, correos), no enseña IDs internos (las fuentes y los
+    pendientes van en sus ficheros aparte) y cada página y sección de la matriz lleva su «Ver …»."""
+    import df_cliente_docx as dfc   # aquí: solo para el DF del cliente
+    crudo = ruta.read_text(encoding="utf-8")
+    texto = re.sub(r"<!--.*?-->", lambda x: "\n" * x.group(0).count("\n"), crudo, flags=re.S)
+    L = texto.splitlines()
+    rotulos = [(i, l[6:].strip()) for i, l in enumerate(L) if l.startswith("##### ")]
+    pantallas = {mo.normaliza(t) for _, t in rotulos}
+    reglas = {mo.normaliza(m.group(1)) for _, t in rotulos if (m := re.match(r"Regla común \d+\s*·\s*(.+)", t))}
+    acts = set(re.findall(r"^#### (ACT-\d+)", texto, re.M))
+    nots = set(re.findall(r"^\|\s*(NOT-\d+)\s*\|", texto, re.M))
+    citas = lambda rx: [(i, m.group(1)) for i, l in enumerate(L) for m in rx.finditer(l)]
+    informe('DF del cliente: pantallas citadas que existen («pantalla "X"» → «##### X»)',
+            [f'"{x}" (l.{i + 1})' for i, x in citas(RX_PANTALLA) if mo.normaliza(x) not in pantallas])
+    informe('DF del cliente: reglas comunes citadas por su nombre y que existen («regla común "X"»)',
+            [f'"{x}" (l.{i + 1})' for i, x in citas(RX_REGLA) if mo.normaliza(x) not in reglas]
+            + [f"«{m.group(0)}» (l.{i + 1}): por su nombre, no por su número" for i, l in enumerate(L)
+               if not l.startswith("#") for m in re.finditer(r"regla común \d+\b", l, re.I)])
+    informe("DF del cliente: actividades citadas que existen (ACT-nn → «#### ACT-nn …»)",
+            sorted({f"{x} (l.{i + 1})" for i, l in enumerate(L) for x in re.findall(r"\bACT-\d+\b", l)
+                    if x not in acts}), grave=False)
+    citados = {x for i, l in enumerate(L) if not re.match(r"^\|\s*NOT-\d+\s*\|", l) for x in re.findall(r"\bNOT-\d+\b", l)}
+    informe("DF del cliente: correos citados que existen (NOT-nn → su fila en 2.4.2)",
+            sorted(citados - nots, key=clave_pid), grave=False)
+    informe("DF del cliente: correos de 2.4.2 que no cita ninguna actividad ni regla", sorted(nots - citados, key=clave_pid),
+            grave=False)
+    informe("DF del cliente: sin IDs internos a la vista (FU, PC, D…: van en df-cliente-fuentes.md y -pendientes.md)",
+            [f"{x} (l.{i + 1})" for i, l in enumerate(L) for x in RX_INTERNOS.findall(l)])
+    ini = next((i for i, l in enumerate(L) if re.match(r"^#+\s*Matriz de permisos", l)), None)
+    filas = []
+    if ini is not None:
+        for l in L[ini + 1:]:
+            if l.startswith("#"):
+                break
+            if l.startswith("|") and not re.match(r"^\|[\s:|-]+\|?\s*$", l):
+                filas.append([c.strip() for c in l.strip().strip("|").split("|")])
+    informe("DF del cliente: cada página y sección de la matriz con su «Ver …» (un modal, no)",
+            [f"«{g}»" for g in dfc.faltan_ver(filas[1:], dfc.modales(texto))] if filas else [], grave=False)
+
+
 def lee_json(ruta):
     return json.loads(ruta.read_text(encoding="utf-8")) if ruta.exists() else None
 
@@ -667,6 +721,8 @@ def citas(m, rx):
     out = collections.defaultdict(list)
     for d, D in m.docs.items():
         for i, l in enumerate(D.lineas):
+            if i in D.ajenas:
+                continue
             for x in rx.findall(l):
                 out[x].append(f"{mo.NOMBRE_DOC[d]} l.{i + 1}")
     return out
@@ -1238,7 +1294,17 @@ def main():
     ap.add_argument("--corregir-citas", action="store_true")
     ap.add_argument("--anterior")
     ap.add_argument("--impacto")
+    ap.add_argument("--df-cliente", action="store_true", help="comprueba el DF del cliente (analisis/df-cliente.md)")
     a = ap.parse_args()
+    raiz = pathlib.Path(a.proyecto)
+    raiz = raiz.parent if raiz.name == "analisis" else raiz
+    dfc = raiz / "analisis" / "df-cliente.md"
+    if a.df_cliente or (dfc.is_file() and not (raiz / "analisis" / "funcional.md").is_file()):
+        if not dfc.is_file():
+            sys.exit(f"No está {dfc}")
+        comprobar_df_cliente(dfc)
+        print("\nSin errores." if not errores else f"\n{errores} comprobaciones con errores.")
+        sys.exit(1 if errores else 0)
     m = mo.Proyecto(a.proyecto)
     if not m.docs:
         sys.exit(f"No encuentro el análisis en {m.analisis}")

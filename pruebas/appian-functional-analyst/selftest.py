@@ -6,9 +6,11 @@ evolutivo/ (sobre una aplicación existente, con as-is/ y una propuesta de refac
 
 Prueba la skill de $PLUGIN_A_PROBAR/skills/appian-functional-analyst (por defecto, la de este repositorio).
 Comprueba los scripts del análisis (proyecto, índice, comprobación, actualización con informe de
-impacto, unión de módulos y lectura de fuentes) y, si están instalados, el Word (Node con docx) y los
-diagramas de estados (Playwright). Sale con 1 si algo falla.
+impacto, unión de módulos, lectura de fuentes y el DF del cliente) y, si están instalados, el Word (Node con
+docx; el del DF del cliente, con python-docx) y los diagramas de estados (Playwright). Sale con 1 si algo falla.
 """
+import base64
+import html
 import json
 import os
 import pathlib
@@ -17,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import uuid
 import zipfile
 from types import SimpleNamespace
 
@@ -195,6 +198,8 @@ def main():
         # 3a. El método: los flujos del plugin y el repositorio git de cada proyecto, con AGENTS.md y su copia de los flujos
         pruebas_flujos()
         pruebas_repositorio(tmp)
+        pruebas_df_cliente(tmp)
+        pruebas_df_cliente_word(tmp)
 
         # 3b. proyecto.py estado: cliente y marca; el DF enviado se informa; --confirmadas sin las PAN de un cambio
         # aprobado después del prototipo que se enseñó (app-vX.Y.json), leyendo todos los informes (impacto/*.md);
@@ -975,6 +980,73 @@ Se acepta si:
         ok("leer_fuentes.py saca los comentarios del Word con su historia",
            "## Comentarios del documento" in txt and "HU-07" in txt and "Mejor 30 MB" in txt, txt[-600:])
 
+        # 7a. Lo que trae un proyecto real: la transcripción de Teams descargada en Word, sin fecha en el nombre
+        # (la de su cabecera) y con la foto de cada hablante (no se guarda); un Word con capturas (se guardan una vez,
+        # marcadas donde están); un prototipo en código (los textos de cada componente, sin la librería ui/)
+        real = tmp / "real"
+        (real / "proto" / "src" / "components" / "ui").mkdir(parents=True)
+        crear_docx(real / "Reunión de seguimiento.docx",
+                   ["20260729_Seguimiento [INTERNA]", "29 de julio de 2026, 9:54a.m.", "1 h 2 min 5 s"]
+                   + [x for k in range(6) for x in (f"Persona {k % 2}   {k}:0{k}", f"Frase {k}.")], imagen=True)
+        crear_docx(real / "Analisis-2026-10-16.docx", ["Pantalla principal", "", "Detalle", ""], imagen=True)
+        (real / "proto" / "src" / "components" / "CrearModal.tsx").write_text(
+            'import x from "y";\nexport function CrearModal() {\n  return (<div className="p-4"><h2>Crear nueva '
+            'solicitud</h2><label>Número de expediente</label>\n<button onClick={() => f("a")}>Cancelar</button>'
+            '{err && <p>{"El expediente no existe"}</p>}</div>);\n}\n', encoding="utf-8")
+        (real / "proto" / "src" / "components" / "ui" / "button.tsx").write_text(
+            'export const Button = () => <button>Botón genérico</button>;\n', encoding="utf-8")
+        c, out = corre(S / "leer_fuentes.py", real / "Reunión de seguimiento.docx", real / "Analisis-2026-10-16.docx",
+                       "--una-fuente", real / "proto", "-o", real / "fuentes")
+        ind = (real / "fuentes" / "indice.md").read_text(encoding="utf-8") if (real / "fuentes" / "indice.md").exists() else ""
+        tr = next((real / "fuentes").glob("FU-*-reunión-de-seguimiento.md"), None)
+        trt = tr.read_text(encoding="utf-8") if tr else ""
+        ok("leer_fuentes.py: la transcripción de Teams en Word, con sus hablantes, su duración y la fecha de la cabecera",
+           re.search(r"\| Reunión de seguimiento\.docx \| Transcripción \| duración 01:02:05, 6 intervenciones, "
+                     r"2 participantes \| 2026-07-29 \|", ind) and "[00:05:05] Persona 1:" in trt
+           and "- Participantes: Persona 0; Persona 1" in trt and "imagen" not in trt, out + ind + trt[:600])
+        ok("leer_fuentes.py: la transcripción no deja las fotos de los hablantes en adjuntos/",
+           tr is not None and not (real / "fuentes" / "adjuntos" / tr.name[:5]).exists(), out)
+        an = next((real / "fuentes").glob("FU-*-analisis-2026-10-16.md"), None)
+        ant = an.read_text(encoding="utf-8") if an else ""
+        imgs = sorted(x.name for x in (real / "fuentes" / "adjuntos" / an.name[:5]).glob("*")) if an else []
+        ok("leer_fuentes.py: las imágenes de un Word, guardadas una vez en adjuntos/FU-xx/ y marcadas donde están",
+           imgs == ["01.png"] and ant.count(f"_[imagen adjuntos/{an.name[:5]}/01.png") == 2
+           and "1 imagen en adjuntos/" in ind, out + ant)
+        # El mismo diálogo exportado de tres formas (.vtt, .txt con «Hablante   0:04», Word de Teams) queda igual; un .txt
+        # que ya trae «[hh:mm:ss]» se guarda tal cual (test_revision_consumidores.py)
+        dialogo = [(f"00:00:0{k}", f"Persona {k % 2}", f"Frase {k}.") for k in range(6)]
+        (real / "f1.vtt").write_text("WEBVTT\n\n" + "".join(
+            f"{t}.000 --> {t}.900\n<v {q}>{x}</v>\n\n" for t, q, x in dialogo), encoding="utf-8")
+        (real / "f2.txt").write_text("".join(f"{q}   {t[3:]}\n{x}\n" for t, q, x in dialogo), encoding="utf-8")
+        crear_docx(real / "f3.docx", [y for t, q, x in dialogo for y in (f"{q}   {t[3:]}", x)])
+        c, out = corre(S / "leer_fuentes.py", real / "f1.vtt", real / "f2.txt", real / "f3.docx", "-o", real / "f-iguales")
+        cuerpos = [x.read_text(encoding="utf-8").split("---\n", 1)[-1].strip()
+                   for x in sorted((real / "f-iguales").glob("FU-*.md"))]
+        ok("leer_fuentes.py: la transcripción sin «[hh:mm:ss]», venga de .vtt, .txt o Word, queda en el mismo formato",
+           len(cuerpos) == 3 and len(set(cuerpos)) == 1 and cuerpos[0].startswith("[00:00:00] Persona 0: Frase 0."),
+           out + "\n=====\n".join(cuerpos))
+        # una agenda o un chat con horas del día («10:00», «Ana   10:32», «[10:32] Ana:») no son una transcripción:
+        # se guardan como llegan, sin leer sus horas como minutos de reunión
+        agenda = "Agenda\n\n" + "".join(f"{9 + k}:00\nPunto {k}.\n" for k in range(6))
+        chat_h = "".join(f"Persona {k % 2}   10:3{k}\nMensaje {k}.\n" for k in range(6))
+        chat_c = "".join(f"[10:3{k}] Persona {k % 2}: mensaje {k}.\n" for k in range(6))
+        for nombre, cuerpo in (("agenda.txt", agenda), ("chat-horas.txt", chat_h), ("chat-corchetes.txt", chat_c)):
+            (real / nombre).write_text(cuerpo, encoding="utf-8")
+        c, out = corre(S / "leer_fuentes.py", real / "agenda.txt", real / "chat-horas.txt", real / "chat-corchetes.txt",
+                       "-o", real / "f-horas")
+        ind_h = (real / "f-horas" / "indice.md").read_text(encoding="utf-8") if (real / "f-horas" / "indice.md").exists() else ""
+        cuerpos_h = {x.name: x.read_text(encoding="utf-8") for x in (real / "f-horas").glob("FU-*.md")}
+        ok("leer_fuentes.py: una agenda o un chat con horas del día se guardan como texto, sin tocar sus horas",
+           c == 0 and "Transcripción" not in ind_h and len(cuerpos_h) == 3
+           and not any("[00:" in x for x in cuerpos_h.values())
+           and any("10:32\nMensaje 2." in x for x in cuerpos_h.values()), out + ind_h)
+        pr = next((real / "fuentes").glob("FU-*-proto.md"), None)
+        prt = pr.read_text(encoding="utf-8") if pr else ""
+        ok("leer_fuentes.py --una-fuente: los textos de pantalla de un prototipo en código, sin la librería ui/",
+           "## Textos de pantalla del prototipo" in prt and "### CrearModal" in prt
+           and "Crear nueva solicitud · Número de expediente · Cancelar · El expediente no existe" in prt
+           and "Botón genérico" not in prt and "p-4" not in prt, prt[-500:])
+
         # 7b. as-is/ entra como una sola fuente, con el índice de sus documentos y sin su extracción; la propuesta de
         # refactorización, como cualquier fichero
         app = tmp / "Carpeta con espacios" / "Gestión app"
@@ -1442,6 +1514,400 @@ def arbol(p):
     """Los ficheros y las carpetas de un proyecto, sin lo de dentro de .git."""
     return sorted(x.relative_to(p).as_posix() + ("/" if x.is_dir() else "") for x in p.rglob("*")
                   if ".git" not in x.relative_to(p).parts)
+
+
+def pruebas_df_cliente(tmp):
+    """El DF del cliente (references/df-cliente-plantilla.md) en proyecto.py: iniciar --df-cliente crea el documento y
+    sus dos ficheros aparte; tiene su propia versión, que copia, version y entregar llevan con --df-cliente sin tocar la
+    del funcional; y estado dice su versión y sus preguntas abiertas."""
+    pr = lambda *args: corre(S / "proyecto.py", *args)
+    p = tmp / "DF del cliente"
+    a = p / "analisis"
+    c, out = pr("iniciar", p, "--nombre", "Gestión de autorizaciones", "--df-cliente", "--proceso",
+                "Solicitudes de autorización")
+    dfc = a / "df-cliente.md"
+    textos = [(a / n).read_text(encoding="utf-8") for n in ("df-cliente.md", "df-cliente-fuentes.md",
+                                                             "df-cliente-pendientes.md") if (a / n).exists()]
+    ok("iniciar --df-cliente: el DF del cliente con el proceso de título y sus dos ficheros, sin marcadores sin rellenar",
+       c == 0 and len(textos) == 3 and textos[0].startswith("# Solicitudes de autorización — Documento de diseño funcional")
+       and "Proyecto: Gestión de autorizaciones" in textos[0] and not any("{" in t for t in textos)
+       and (a / "funcional.md").exists(), out)
+    dfc.write_text(dfc.read_text(encoding="utf-8") + "\nTexto propio.\n", encoding="utf-8")
+    c, out = pr("iniciar", p, "--df-cliente")
+    ok("iniciar --df-cliente otra vez no toca el DF del cliente", c == 0 and "Texto propio." in dfc.read_text(encoding="utf-8"),
+       out)
+
+    pend = a / "df-cliente-pendientes.md"
+    pend.write_text(pend.read_text(encoding="utf-8") + "| PC-01 | ¿Cuántas devoluciones? | 1 / 2 | Área | ACT-03 | FU-01 |\n",
+                    encoding="utf-8")
+    c, out = pr("estado", p)
+    ok("estado: la versión del DF del cliente y sus preguntas abiertas",
+       c == 0 and "DF del cliente: versión 0.1; pendiente de confirmar: 1 (PC-01)" in out, out)
+
+    c, out = pr("copia", p, "--df-cliente")
+    copia = p / "versiones" / "df-cliente-v0.1"
+    ok("copia --df-cliente: el DF del cliente y sus dos ficheros, aparte de las copias del funcional",
+       c == 0 and sorted(f.name for f in copia.iterdir()) == ["df-cliente-fuentes.md", "df-cliente-pendientes.md",
+                                                             "df-cliente.md"] and not (p / "versiones" / "v0.1").exists(),
+       out)
+
+    chat = tmp / "chat-2026-10-16-devoluciones.txt"
+    chat.write_text("Tipo de fuente: chat\nDe: Responsable del área\nFecha: 2026-10-16\n\nComo mucho dos devoluciones.\n",
+                    encoding="utf-8")
+    corre(S / "leer_fuentes.py", chat, "-o", p / "fuentes")
+    c, out = pr("version", p, "--df-cliente", "--fuente", "FU-01", "--que", "Dos devoluciones como máximo",
+                "--decision", "CAMBIA", "DF 2.2 ACT-03", "Dos devoluciones", "Sin límite [FU-01]")
+    dec = (a / "decisiones.md").read_text(encoding="utf-8")
+    proy = (p / "proyecto.md").read_text(encoding="utf-8")
+    ok("version --df-cliente: sube solo el DF del cliente, con su fila «DF cliente 0.2», su D y la fuente",
+       c == 0 and "Versión: 0.2" in dfc.read_text(encoding="utf-8")
+       and "Versión: 0.1" in (a / "funcional.md").read_text(encoding="utf-8")
+       and "| DF cliente 0.2 |" in dec and "| D-01 |" in dec and "| DF cliente 0.2 |" in proy
+       and (p / "versiones" / "df-cliente-v0.1").is_dir(), out)
+    seccion = lambda t, titulo: t.split(f"## {titulo}\n", 1)[-1].split("\n## ", 1)[0] if f"## {titulo}\n" in t else ""
+    ok("version --df-cliente: su versión y su D, en sus propias secciones de decisiones.md, no en las del funcional",
+       "| DF cliente 0.2 |" in seccion(dec, "Versiones del DF del cliente")
+       and "| D-01 |" in seccion(dec, "Decisiones del DF del cliente")
+       and "DF cliente" not in seccion(dec, "Versiones") and "D-01" not in seccion(dec, "Decisiones del cliente"), dec)
+    c, out = corre(S / "comprobar.py", p)
+    ok("comprobar.py con funcional y DF del cliente: ni su versión ni el ACT-03 de su D dan error en el funcional",
+       "última fila de Versiones" in out and "✗ misma versión" not in out and "ACT-03" not in out, out)
+    c, out = pr("version", p, "--df-cliente", "--fuente", "FU-01", "--que", "otra vez")
+    ok("version --df-cliente dos veces con la misma fuente: error, el DF sigue en 0.2",
+       c != 0 and "Versión: 0.2" in dfc.read_text(encoding="utf-8"), out)
+    c, out = pr("version", p, "--fuente", "FU-01", "--que", "Al funcional")
+    ok("version sin --df-cliente con esa fuente: la del funcional, que va aparte",
+       c == 0 and "Versión: 0.2" in (a / "funcional.md").read_text(encoding="utf-8")
+       and "Versión: 0.2" in dfc.read_text(encoding="utf-8"), out)
+
+    c, out = pr("entregar", p, "--df-cliente")
+    proy = (p / "proyecto.md").read_text(encoding="utf-8")
+    ok("entregar --df-cliente sin su Word: error que dice qué Word falta, sin anotar nada",
+       c != 0 and "DF cliente entregado" not in proy and "DF-cliente-Solicitudes-de-autorizacion-v0.2.docx" in out
+       and "no se anota nada" in out, out)
+    (p / "entregables" / "DF-cliente-Solicitudes-de-autorizacion-v0.2.docx").write_bytes(b"x")
+    c, out = pr("entregar", p, "--df-cliente", "--word", "otro.docx")
+    ok("entregar --df-cliente --word con un fichero que no es el de esta versión: error, sin anotar nada",
+       c != 0 and "DF cliente entregado" not in (p / "proyecto.md").read_text(encoding="utf-8"), out)
+    c, out = pr("entregar", p, "--df-cliente")
+    c2, out2 = pr("entregar", p, "--df-cliente")
+    proy = (p / "proyecto.md").read_text(encoding="utf-8")
+    ok("entregar --df-cliente con el Word: su línea, sin tocar «DF entregado», el Word una vez en «Entregados», y avisa "
+       "de las preguntas", c == 0 and c2 == 0 and "DF cliente entregado: 0.2 · " in proy and "DF entregado: —" in proy
+       and "PC-01" in out
+       and "DF-cliente-Solicitudes-de-autorizacion-v0.2.docx" in proy.split("Entregados:", 1)[-1].split("\n")[0]
+       and proy.count("DF cliente entregado:") == 1, out)
+    chat2 = tmp / "chat-2026-10-20-validado.txt"
+    chat2.write_text("Tipo de fuente: chat\nDe: Responsable del área\nFecha: 2026-10-20\n\nEl DF está validado.\n",
+                     encoding="utf-8")
+    corre(S / "leer_fuentes.py", chat2, "-o", p / "fuentes")
+    c, out = pr("version", p, "--df-cliente", "--fuente", "FU-02", "--que", "Validado", "--decision", "VALIDA",
+                "DF entero", "Validado [FU-02]", "Borrador")
+    ok("version --df-cliente --decision VALIDA: su D, sin marcar nada del funcional ni dejar el proyecto «validado»",
+       c == 0 and "| D-02 |" in (a / "decisiones.md").read_text(encoding="utf-8")
+       and "Estado: validado" not in (a / "funcional.md").read_text(encoding="utf-8")
+       and "Estado: validado" not in (p / "proyecto.md").read_text(encoding="utf-8"), out)
+    c, out = pr("version", p, "--inicial", "--fuente", "FU-01", "--que", "Análisis inicial")
+    ok("version --inicial tras entregar el DF del cliente: la 1.0 del funcional, sin contar sus versiones ni su Word",
+       c == 0 and "Versión: 1.0" in (a / "funcional.md").read_text(encoding="utf-8"), out)
+    c, out = pr("estado", p)
+    ok("estado: el último DF del cliente enviado", "DF del cliente: versión 0.3, último enviado 0.2 (" in out, out)
+
+    sin = tmp / "Sin DF del cliente"
+    pr("iniciar", sin, "--nombre", "Sin DF")
+    c, out = pr("copia", sin, "--df-cliente")
+    ok("copia --df-cliente sin DF del cliente: error que dice cómo crearlo", c != 0 and "iniciar --df-cliente" in out, out)
+
+    solo = tmp / "Solo DF del cliente"
+    c, out = pr("iniciar", solo, "--nombre", "Solo DF", "--df-cliente", "--sin-funcional")
+    sa = solo / "analisis"
+    ok("iniciar --df-cliente --sin-funcional: el DF del cliente sin funcional.md ni tecnico.md",
+       c == 0 and (sa / "df-cliente.md").is_file() and not (sa / "funcional.md").exists()
+       and not (sa / "tecnico.md").exists() and "DeprecationWarning" not in out, out)
+    c, out = pr("estado", solo)
+    ok("estado sin funcional.md: dice la versión del DF del cliente", c == 0 and "DF del cliente: versión 0.1" in out, out)
+    c, out = corre(S / "comprobar.py", solo)
+    ok("comprobar.py sin funcional.md comprueba el DF del cliente, sin el error del funcional que falta",
+       "DF del cliente:" in out and "existe funcional.md" not in out and "perfiles" not in out, out)
+    c, out = pr("iniciar", solo)
+    ok("iniciar otra vez en un proyecto solo con el DF del cliente: sigue sin funcional.md ni tecnico.md",
+       c == 0 and not (sa / "funcional.md").exists() and not (sa / "tecnico.md").exists() and "--con-funcional" in out,
+       out)
+    c, out = pr("iniciar", solo, "--con-funcional")
+    ok("iniciar --con-funcional en un proyecto solo con el DF del cliente: añade funcional.md y tecnico.md",
+       c == 0 and (sa / "funcional.md").is_file() and (sa / "tecnico.md").is_file(), out)
+    c, out = pr("iniciar", tmp / "Sin nada", "--nombre", "X", "--sin-funcional")
+    ok("--sin-funcional sin --df-cliente: error", c != 0 and "--df-cliente" in out, out)
+
+
+def pruebas_df_cliente_word(tmp):
+    """df_cliente_docx.py con el proyecto ficticio de datos/df-cliente/: rellena la plantilla neutra con todas las
+    secciones, numera las pantallas por área, deja fuera lo que no lee el cliente (fuentes, preguntas, comentarios),
+    avisa de lo pendiente y no sobrescribe un Word entregado. Sin python-docx, no se prueba."""
+    try:
+        import docx  # noqa: F401
+    except ImportError:
+        print("· DF del cliente en Word: falta python-docx (python -m pip install python-docx); no se prueba")
+        return
+    p = tmp / "DF cliente Word"
+    shutil.copytree(DATOS / "df-cliente", p)
+    dfc = p / "analisis" / "df-cliente.md"
+    editar(dfc, "#### Integraciones", "<!-- ✅ FU-01 00:03:10 -->\n\n#### Integraciones")
+    editar(dfc, "- **Registro de organismos** – Al enviar la solicitud se comprueba que la unidad está de alta.",
+           "- **Registro de organismos** – Al enviar la solicitud se comprueba que la unidad está de alta.\n"
+           "- **Archivo** – Recibe las solicitudes resueltas. Pendiente de definición.")
+    c, out = corre(S / "df_cliente_docx.py", p)
+    word = p / "entregables" / "DF-cliente-Solicitudes-de-autorizacion-v1.0.docx"
+    texto = ""
+    if word.is_file():
+        with zipfile.ZipFile(word) as z:
+            texto = re.sub(r"<[^>]+>", "", "".join(z.read(n).decode("utf-8") for n in z.namelist()
+                                                     if re.match(r"word/(document|header\d*)\.xml$", n)))
+    ok("df_cliente_docx.py: el Word con el nombre que espera proyecto.py entregar --df-cliente", c == 0 and word.is_file(),
+       out)
+    # «REGLA COMÚN 2» y su título, juntos en la primera columna; el texto, en la segunda
+    esperado = ["DF-AUT-001", "1. INTRODUCCIÓN AL PROCESO", "REGLA COMÚN 2CANCELAR LA SOLICITUD•La unidad",
+                "ACT-03 Revisar la solicitud", "2.3.1 PANTALLAS SOLICITUDES", "2.3.1.1 Bandeja de solicitudes",
+                "2.3.1.2 Nueva solicitud", "2.3.2 PANTALLAS DATOS MAESTROS", "2.3.2.1 Espacios", "Gestionar espacios",
+                "NOT-02", "2.5 MÉTRICAS Y KPIs", "2.6 PERIODO DE ESTABILIZACIÓN", "período de estabilización"]
+    faltan = [x for x in esperado if x not in texto]
+    ok("df_cliente_docx.py: todas las secciones, las reglas comunes con su título en la primera columna, las pantallas "
+       "numeradas por área y el 2.6",
+       not faltan, f"faltan: {faltan}")
+    fuera = [x for x in ("FU-01", "PC-01", "<!--", "[Nombre de la pantalla]", "[ÁREA", "PANTALLA 1:") if x in texto]
+    ok("df_cliente_docx.py: sin fuentes, preguntas, comentarios ni textos de ejemplo de pantallas", not fuera,
+       f"salen: {fuera}")
+    ok("df_cliente_docx.py avisa de lo pendiente: el texto «pendiente de confirmar» y las preguntas abiertas",
+       "pendiente de confirmar" in out and "PC-01" in out, out)
+    xml = zipfile.ZipFile(word).read("word/document.xml").decode("utf-8") if word.is_file() else ""
+    filas_m = re.findall(r"<w:tr[ >].*?</w:tr>", xml, re.S)
+    parte = [tr for tr in filas_m if re.sub(r"<[^>]+>", "", tr) == "Nueva solicitud" and 'w:gridSpan' in tr]
+    pantalla = [tr for tr in filas_m if re.sub(r"<[^>]+>", "", tr) == "Solicitudes" and 'w:gridSpan' in tr]
+    ok("df_cliente_docx.py: en la matriz, la parte de una pantalla («› Nueva solicitud») ocupa la fila, centrada, más "
+       "clara que la pantalla y sin «›»",
+       len(parte) == 1 and 'w:fill="F4F6F8"' in parte[0] and '<w:jc w:val="center"/>' in parte[0]
+       and "<w:b/>" not in parte[0] and len(pantalla) == 1 and 'w:fill="E9EDF0"' in pantalla[0] and "›" not in texto,
+       f"parte: {parte[:1]}")
+    parrafos = re.findall(r"<w:p[ >].*?</w:p>", xml, re.S)
+    texto_p = lambda x: re.sub(r"<[^>]+>", "", x)
+    vineta = [x for x in parrafos if texto_p(x).startswith("•La unidad solicitante puede cancelar")]
+    subvineta = [x for x in parrafos if texto_p(x).startswith("–la solicitud pasa al estado")]
+    ok("df_cliente_docx.py: las reglas comunes salen en viñetas, con su sangría francesa y un tabulador tras la viñeta, "
+       "y las subviñetas más adentro",
+       len(vineta) == 1 and 'w:left="284"' in vineta[0] and 'w:hanging="284"' in vineta[0] and "<w:tab/>" in vineta[0]
+       and len(subvineta) == 1 and 'w:left="568"' in subvineta[0], f"viñeta: {vineta[:1]} subviñeta: {subvineta[:1]}")
+    filas_act = []
+    for tbl in re.findall(r"<w:tbl>.*?</w:tbl>", xml, re.S):
+        if "ACT-03 Revisar la solicitud" in texto_p(tbl):
+            filas_act = re.findall(r"<w:tr[ >].*?</w:tr>", tbl, re.S)
+    valores = ["".join(re.findall(r"<w:tc>.*?</w:tc>", tr, re.S)[1:]) for tr in filas_act]
+    ok("df_cliente_docx.py: en la ficha de actividad, solo el identificador en negrita (sin «**Arranque:**» en negrita)",
+       bool(valores) and "<w:b/>" in valores[0] and not any("<w:b/>" in v for v in valores[1:])
+       and any("Arranque: Acción" in texto_p(v) for v in valores), str(len(valores)))
+    antes = xml.split("ACT-03 Revisar la solicitud")[0]
+    antes = antes[antes.rfind("2.2 DESCRIPCIÓN DE ACTIVIDADES"):]
+    con_dibujo = [x for x in re.findall(r"<w:p[ >].*?</w:p>", antes, re.S) if "<w:drawing>" in x]
+    ok("df_cliente_docx.py: la actividad recortada del flujo, encima de su ficha y a la derecha",
+       len(con_dibujo) == 1 and '<w:jc w:val="right"/>' in con_dibujo[0], str(len(con_dibujo)))
+    ok("df_cliente_docx.py: «pendiente de definición» sale resaltado, como «pendiente de confirmar», y lo avisa",
+       re.search(r'<w:highlight w:val="yellow"/>(?:(?!</w:r>).)*<w:t[^>]*>Pendiente de definición', xml, re.S) is not None
+       and "«pendiente de definición» 1 veces" in out, out)
+    editar(p / "proyecto.md", "DF entregado: —", f"DF entregado: —\nEntregados: {word.name}")
+    c, out = corre(S / "df_cliente_docx.py", p)
+    ok("df_cliente_docx.py no sobrescribe un Word entregado: sale con -1",
+       c == 0 and (p / "entregables" / word.name.replace(".docx", "-1.docx")).is_file(), out)
+    pruebas_df_cliente_revision(tmp)
+    rota = tmp / "plantilla-rota.docx"
+    d = docx.Document(str(SKILL / "assets" / "plantillas" / "df-cliente.docx"))
+    for par in d.paragraphs:
+        if par.text.startswith("2.3.1.1"):
+            par.text = "Otra cosa"
+    d.save(str(rota))
+    c, out = corre(S / "df_cliente_docx.py", p, "--plantilla", rota)
+    ok("df_cliente_docx.py con una plantilla a la que le falta una pieza: error que dice de dónde partir",
+       c != 0 and "h4" in out and "df-cliente.docx" in out, out)
+    pruebas_df_cliente_estilo(tmp)
+
+
+def pruebas_df_cliente_revision(tmp):
+    """Lo que salió en la revisión del PR: una lista numerada con líneas en blanco sigue la numeración; «pendiente de
+    confirmar» en negrita sale resaltado y sin asteriscos sueltos; una «\\» en la cabecera no rompe nada; con el índice
+    de la plantilla ya actualizado, el índice se queda; el logo de la cabecera junto a un marcador y el número de página
+    del pie se quedan, con el marcador relleno; y el nombre del Word es el que busca entregar --df-cliente."""
+    import docx
+    from docx.oxml.ns import qn
+    p = tmp / "DF cliente revision"
+    shutil.copytree(DATOS / "df-cliente", p)
+    dfc = p / "analisis" / "df-cliente.md"
+    t = dfc.read_text(encoding="utf-8")
+    t = re.sub(r"^# (.+?) — ", r"# \1 – ", t, count=1, flags=re.M)   # otro guion en el título
+    t = re.sub(r"Código: [^·\n]+", lambda m: "Código: C:\\ruta\\DF-01 ", t, count=1)
+    dfc.write_text(t, encoding="utf-8")
+    editar(dfc, "#### Integraciones", "Pasos:\n\n1. Primero uno\n\n2. Después dos\n\n3. Al final tres\n\n"
+                                      "Texto **Estado: pendiente de confirmar** y pendiente de confirmar con **Ana** al "
+                                      "final.\n\n#### Integraciones")
+    d = docx.Document(str(SKILL / "assets" / "plantillas" / "df-cliente.docx"))
+    sdt = next(e for e in d.element.body.iterchildren() if e.tag == qn("w:sdt"))
+    cont = sdt.find(qn("w:sdtContent"))
+    for x in ("1. INTRODUCCIÓN AL PROCESO\t3", "1.1 Descripción del proceso\t3"):   # el índice ya actualizado
+        par = cont.makeelement(qn("w:p"), {})
+        r = par.makeelement(qn("w:r"), {})
+        tt = r.makeelement(qn("w:t"), {})
+        tt.text = x
+        r.append(tt)
+        par.append(r)
+        cont.append(par)
+    sec = d.sections[0]
+    cab = sec.header.paragraphs[0] if sec.header.paragraphs else sec.header.add_paragraph()
+    logo = cab._p.makeelement(qn("w:r"), {})
+    logo.append(logo.makeelement(qn("w:drawing"), {}))
+    cab._p.append(logo)
+    cab.add_run("[CÓDIGO DEL DOCUMENTO]")
+    pie = sec.footer.add_paragraph()
+    pie.add_run("[Nombre del proceso] · página ")
+    pie._p.append(pie._p.makeelement(qn("w:fldSimple"), {qn("w:instr"): "PAGE"}))
+    (p / "plantillas").mkdir(exist_ok=True)
+    d.save(str(p / "plantillas" / "df-cliente.docx"))
+    c, out = corre(S / "df_cliente_docx.py", p)
+    words = sorted((p / "entregables").glob("*.docx")) if (p / "entregables").is_dir() else []
+    ok("df_cliente_docx.py: una «\\» en la cabecera del Markdown (una ruta) no lo detiene", c == 0 and len(words) == 1, out)
+    if not words:
+        return
+    o = docx.Document(str(words[0]))
+    body = o.element.body
+    texto = lambda e: "".join(x.text or "" for x in e.iter(qn("w:t")))
+    ok("df_cliente_docx.py: con el índice de la plantilla ya actualizado, el Word sigue teniendo su índice",
+       any(e.tag == qn("w:sdt") for e in body.iterchildren()), "")
+    nums = [e.find(".//" + qn("w:numId")) for e in body.iter(qn("w:p"))
+            if texto(e) in ("Primero uno", "Después dos", "Al final tres")]
+    ok("df_cliente_docx.py: una lista numerada con líneas en blanco entre sus elementos sigue la numeración",
+       len(nums) == 3 and None not in nums and len({n.get(qn("w:val")) for n in nums}) == 1, str(nums))
+    runs = next(([(x.text, r.find(".//" + qn("w:highlight")) is not None, r.find(".//" + qn("w:b")) is not None)
+                  for r in e.iter(qn("w:r")) for x in r.iter(qn("w:t"))]
+                 for e in body.iter(qn("w:p")) if "Ana" in texto(e) and "Estado:" in texto(e)), [])
+    ok("df_cliente_docx.py: «pendiente de confirmar» en negrita sale resaltado y en negrita, y sin asteriscos sueltos",
+       ("pendiente de confirmar", True, True) in runs and ("Ana", False, True) in runs
+       and not any("*" in x for x, _, _ in runs), str(runs))
+    s0 = o.sections[0]
+    ok("df_cliente_docx.py: el logo de la cabecera junto a un marcador se queda, con el marcador relleno",
+       s0.header._element.find(".//" + qn("w:drawing")) is not None and "C:\\ruta\\DF-01" in texto(s0.header._element)
+       and "[CÓDIGO" not in texto(s0.header._element), texto(s0.header._element))
+    ok("df_cliente_docx.py: en un pie con número de página, el marcador se rellena y el número se queda",
+       "PAGE" in s0.footer._element.xml and "[Nombre del proceso]" not in texto(s0.footer._element)
+       and "Solicitudes de autorización · página" in texto(s0.footer._element), texto(s0.footer._element))
+    c, out = corre(S / "proyecto.py", "entregar", p, "--df-cliente")
+    ok("entregar --df-cliente encuentra el Word que escribió df_cliente_docx.py (título con otro guion)",
+       c == 0 and words[0].name in (p / "proyecto.md").read_text(encoding="utf-8"), out)
+
+
+def pruebas_df_cliente_estilo(tmp):
+    """El estilo del cliente y lo que se ve en el Word: la plantilla del cliente (--crear-plantilla) da el aspecto de las
+    filas de la matriz; el «✓» lleva un tipo de letra que lo tiene; una aclaración partida en dos líneas sale entera;
+    el diagrama va como objeto con su SVG; los correos, como imagen con la maqueta del cliente (o en texto sin
+    navegador)."""
+    import docx  # noqa: F401 - ya comprobado en pruebas_df_cliente_word
+    sys.path.insert(0, str(S))
+    import df_cliente_docx as dfc_mod
+    p = tmp / "DF cliente estilo"
+    shutil.copytree(DATOS / "df-cliente", p)
+    dfc = p / "analisis" / "df-cliente.md"
+    editar(dfc, "\\*Ver solicitudes:", "\\*\\*\\*\\*\\*Aclaración partida\nen dos líneas.\n\n\\*Ver solicitudes:")
+    diag = p / "analisis" / "diagramas"
+    shutil.copyfile(diag / "actividades" / "revisar-la-solicitud.png", diag / "solicitud.png")
+    (diag / "solicitud.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"><text>flujo</text></svg>', encoding="utf-8")
+
+    c, out = corre(S / "df_cliente_docx.py", p, "--crear-plantilla")
+    plantilla = p / "plantillas" / "df-cliente.docx"
+    ok("--crear-plantilla: la plantilla del cliente y la maqueta de sus correos, copiadas de las neutras",
+       c == 0 and plantilla.is_file() and (p / "plantillas" / "correo.html").is_file(), out)
+    c, out = corre(S / "df_cliente_docx.py", p, "--crear-plantilla")
+    ok("--crear-plantilla no sobrescribe la plantilla del cliente", c == 1 and "no se sobrescribe" in out, out)
+    # el cliente retoca la fila de parte («› …») en Word: aquí, su color
+    tmpz = plantilla.with_suffix(".tmp")
+    with zipfile.ZipFile(plantilla) as zin, zipfile.ZipFile(tmpz, "w", zipfile.ZIP_DEFLATED) as zout:
+        for it in zin.infolist():
+            data = zin.read(it.filename)
+            if it.filename == "word/document.xml":
+                data = data.replace(b'w:fill="F4F6F8"', b'w:fill="ABCDEF"')
+            zout.writestr(it, data)
+    tmpz.replace(plantilla)
+
+    c, out = corre(S / "df_cliente_docx.py", p, "-o", p / "estilo.docx", env={"DIAGRAMAS_SIN_NAVEGADOR": "1"})
+    z = zipfile.ZipFile(p / "estilo.docx") if (p / "estilo.docx").is_file() else None
+    xml = z.read("word/document.xml").decode("utf-8") if z else ""
+    filas = re.findall(r"<w:tr[ >].*?</w:tr>", xml, re.S)
+    parte = [tr for tr in filas if re.sub(r"<[^>]+>", "", tr) == "Nueva solicitud" and "w:gridSpan" in tr]
+    ok("la fila de parte de la matriz sale con el aspecto de la fila de ejemplo de la plantilla del cliente",
+       c == 0 and len(parte) == 1 and 'w:fill="ABCDEF"' in parte[0], out)
+    checks = re.findall(r"<w:r>(?:(?!</w:r>).)*<w:t[^>]*>✓</w:t></w:r>", xml, re.S)
+    ok("cada «✓» en su run, con el tipo de letra de símbolos (con el del documento, Word pinta otro signo)",
+       bool(checks) and all('w:ascii="Segoe UI Symbol"' in r for r in checks)
+       and not re.search(r"<w:t[^>]*>[^<]*✓[^<]+</w:t>", xml), str(len(checks)))
+    texto = re.sub(r"<[^>]+>", "", xml)
+    ok("una aclaración de la matriz partida en dos líneas sale en un párrafo, con sus asteriscos",
+       "*****Aclaración partida en dos líneas." in texto, texto[-400:])
+    ok("el diagrama, como objeto con su SVG dentro (doble clic y se abre en grande)",
+       'ProgID="Package"' in xml and z is not None and any(n.startswith("word/embeddings/oleObject") for n in z.namelist())
+       and b"<text>flujo</text>" in z.read("word/embeddings/oleObject1.bin"), out)
+    bin_ = dfc_mod.paquete_ole("a.svg", b"x" * 10000)
+    ok("el objeto es un fichero compuesto de OLE con el flujo «Ole10Native» y el fichero entero",
+       bin_[:8] == bytes.fromhex("D0CF11E0A1B11AE1") and len(bin_) % 512 == 0
+       and "\x01Ole10Native".encode("utf-16-le") in bin_ and b"x" * 10000 in bin_, str(len(bin_)))
+    ok("el objeto lleva el CLSID de Package ({0003000C-0000-0000-C000-000000000046}): sin él, el doble clic no lo abre",
+       uuid.UUID(bytes_le=bin_[1024 + 0x50:1024 + 0x60]) == uuid.UUID("0003000c-0000-0000-c000-000000000046"),
+       bin_[1024 + 0x50:1024 + 0x60].hex())
+    aviso_ver = next((l for l in out.splitlines() if "sin «Ver …»" in l), "")
+    ok("matriz: avisa de la página sin su «Ver …» y no de la que lo tiene",
+       "«Datos maestros»" in aviso_ver and "«Solicitudes»" not in aviso_ver, out)
+    filas_m = [["Pantalla X", "", ""], ["Editar", "✓", ""], ["› Alta de espacio", "", ""], ["Guardar espacio", "✓", ""],
+               ["› Alta", "", ""], ["Guardar", "✓", ""]]
+    ok("matriz: un grupo que el DF describe como modal (con «» o con comillas) no pide su «Ver …»",
+       dfc_mod.faltan_ver(filas_m, dfc_mod.modales('El modal «Alta de espacio» permite… se abre el modal "Alta".'))
+       == ["Pantalla X"], "")
+    c_h, out_h = corre(S / "df_cliente_docx.py", "--help")
+    ok("df_cliente_docx.py --help enseña la ayuda, no busca un proyecto llamado «--help»",
+       c_h == 0 and "--crear-plantilla" in out_h and "No está" not in out_h, out_h[:300])
+    # comprobar.py --df-cliente: lo citado por su nombre existe y no se ven IDs internos
+    editar(dfc, "\\*Ver solicitudes:", 'Ver la pantalla "Pantalla inventada", la regla común "Regla inventada" y '
+                                       "la regla común 2 (FU-03).\n\n\\*Ver solicitudes:")
+    c_c, out_c = corre(S / "comprobar.py", p, "--df-cliente")
+    ok("comprobar.py --df-cliente: pantalla y regla citadas que no existen, regla por número e ID interno, con error",
+       c_c == 1 and all(x in out_c for x in ('"Pantalla inventada"', '"Regla inventada"', "«regla común 2»", "FU-03 ("))
+       and "Datos maestros" in out_c, out_c)
+    ok("sin navegador, los correos salen en texto y lo avisa",
+       "sin navegador, los correos salen como maqueta en texto" in out and "Para:" in texto, out)
+    sin_svg = p / "sin-svg.docx"
+    (diag / "solicitud.svg").unlink()
+    c, out = corre(S / "df_cliente_docx.py", p, "-o", sin_svg, env={"DIAGRAMAS_SIN_NAVEGADOR": "1"})
+    ok("sin el SVG al lado, el diagrama sale como imagen y avisa de cómo sacarlo",
+       c == 0 and "diagrama.py svg" in out and b'ProgID="Package"' not in zipfile.ZipFile(sin_svg).read("word/document.xml"),
+       out)
+
+    try:
+        import playwright  # noqa: F401
+    except ImportError:
+        print("· correos del DF del cliente como imagen: falta Playwright; no se prueba")
+        return
+    (p / "plantillas" / "correo.html").write_text(
+        (p / "plantillas" / "correo.html").read_text(encoding="utf-8").replace("{{COLOR}}", "#7AB800"), encoding="utf-8")
+    c, out = corre(S / "df_cliente_docx.py", p, "-o", p / "correos.docx")
+    pngs = sorted(x.name for x in (p / "analisis" / "correos").glob("*.png")) if (p / "analisis" / "correos").is_dir() else []
+    if "sin navegador" in out or "no se pudieron pintar" in out:
+        print("· correos del DF del cliente como imagen: no hay navegador; no se prueba")
+        return
+    xml = zipfile.ZipFile(p / "correos.docx").read("word/document.xml").decode("utf-8") if c == 0 else ""
+    parrafos = re.findall(r"<w:p[ >].*?</w:p>", xml, re.S)
+    desde = next((k for k, x in enumerate(parrafos) if re.sub(r"<[^>]+>", "", x).lower().startswith("ejemplos visuales")),
+                 len(parrafos))
+    ejemplos = "".join(parrafos[desde:])
+    ok("los correos, una imagen por NOT con la maqueta del cliente, en analisis/correos/ y en el Word",
+       c == 0 and pngs == ["NOT-02.png"] and "plantillas/correo.html" in out
+       and ejemplos.count("<w:drawing>") == 1 and "Para:" not in re.sub(r"<[^>]+>", "", ejemplos), out)
+    ok("html_correo: Para, Asunto, las variables resaltadas y el enlace como enlace",
+       all(x in dfc_mod.html_correo("{{PARA}}|{{ASUNTO}}|{{CUERPO}}", ["NOT-09", "X", "", "Rol A", "App – [Número]",
+                                                                       "Hola.<br>Ver [Enlace a la solicitud]."], {}, "112233")
+           for x in ("Rol A|", '<span class="var">[Número]</span>', "<p>Hola.</p>",
+                     '<span class="enlace">Enlace a la solicitud</span>')), "")
 
 
 def pruebas_repositorio(tmp):
@@ -3536,6 +4002,31 @@ def docx_de(proyecto, salida):
         print(r.stdout + r.stderr)
         return None
     return salida
+
+
+PNG_1X1 = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")
+
+
+def crear_docx(ruta, parrafos, imagen=False):
+    """Un Word mínimo, sin dependencias: un párrafo por texto; con imagen, la misma imagen en cada párrafo vacío."""
+    w = ('xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+         'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+         'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"')
+    dibujo = '<w:r><w:drawing><a:graphic><a:graphicData><a:blip r:embed="rId9"/></a:graphicData></a:graphic></w:drawing></w:r>'
+    cuerpo = "".join(f"<w:p><w:r><w:t>{html.escape(t)}</w:t></w:r></w:p>" if t else f"<w:p>{dibujo}</w:p>"
+                     for t in parrafos)
+    if imagen and "" not in parrafos:
+        cuerpo += f"<w:p>{dibujo}</w:p>"
+    with zipfile.ZipFile(ruta, "w") as z:
+        z.writestr("[Content_Types].xml", '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                   '<Default Extension="xml" ContentType="application/xml"/></Types>')
+        z.writestr("word/document.xml", f"<w:document {w}><w:body>{cuerpo}</w:body></w:document>")
+        if imagen:
+            z.writestr("word/_rels/document.xml.rels",
+                       '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                       '<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/'
+                       'relationships/image" Target="media/image1.png"/></Relationships>')
+            z.writestr("word/media/image1.png", PNG_1X1)
 
 
 def imagenes_docx(tmp):

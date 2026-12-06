@@ -137,8 +137,8 @@ método con datos ficticios; y las galerías HTML de `appian-prototipos/galerias
   aparecer filas así escritas a mano. [flujo]
 - **URL `/help/26.6/`** de `data-fabric.md` y `agents/data-modeler.md`: revisarlas cuando cambie la versión de Appian
   del entorno.
-- **Rama `yaroslav/plantilla-DF-cliente`** en GitHub, solo si Raúl lo pide: 17 commits del 19-oct sin PR, ni en
-  `main` ni en esta rama; es independiente de ella. [persona]
+- **Ramas `yaroslav/plantilla-DF-cliente` y `yaroslav/prototipos`**: puestas al día con `main` el 28-nov; lo de
+  prototipos de la rama del DF pasó a la de prototipos. El PR de cada una, cuando Raúl lo diga. [persona]
 - **Tarea no prioritaria**, solo cuando Raúl lo pida: renombrar el plugin a «Appian Software Factory» en todos los
   sitios (GitHub, carpeta local, `plugin.json`, el prefijo de las skills, README, gráficos y `CLAUDE.md`).
 
@@ -335,3 +335,61 @@ Se empiezan después de terminar las tareas actuales, por indicación de Raúl d
   Usar también el caso para probar las capacidades y los traspasos del plugin que correspondan y sacar lecciones
   para mejorar el método y el código. Acordar entonces el alcance y el entorno de la demostración, sin interrumpir
   la campaña actual. Conclusiones en `evaluaciones.md` y mejoras pendientes aquí. [persona y sesión]
+
+## Del DF del cliente (16 de octubre de 2026)
+
+Lo que salió al ejecutar `docs/plan/2026-10-16-plantilla-df-cliente.md` y no entra en él.
+
+- Plantilla del cliente: la Word original que trae el cliente no sirve tal cual (le faltan las piezas que se añadieron
+  a la neutra, como el nivel de pantalla o el 2.6), y pasarle a mano a la neutra sus logos de portada y pie y sus
+  colores es lento. Valorar una orden que lo haga (`df_cliente_docx.py --marca-de <original.docx>` → `<p>/plantillas/`):
+  imágenes de portada y pie, colores de títulos y tablas, tipos de letra. En el primer caso real salió con un script
+  suelto, porque la neutra se hizo desde esa misma plantilla y los colores iban en el mismo orden.
+- `leer_fuentes.py`: un Excel del cliente puede marcar con el color de la letra o del relleno lo que el cliente añade (por ejemplo,
+  lo nuevo en otro color), y la conversión a texto lo pierde: valorar marcar esas celdas en el `.md`.
+- Comparar dos versiones de un documento del equipo (apartado a apartado, sin paginación ni rutas de imágenes, con las imágenes
+  nuevas y los comentarios de su autor) se hizo con un script suelto: valorar una orden en el plugin.
+- `leer_fuentes.py`: una ruta con corchetes (`20261110_[INTERNA] Reunión.docx`) que no se encuentra se trata como un
+  patrón de `glob` y, si no coincide con nada, se ignora sin avisar; con una ruta normal sí avisa («no existe»). Pasó con
+  una ruta de estilo POSIX (`/c/...`) en Windows. Avisar también cuando un patrón no coincide con ningún fichero.
+- `leer_fuentes.py`: en una transcripción de Teams en Word sin hablantes, «Participantes» sale con un trozo de una
+  intervención (`[01:10:20] ¿Vale, porque la reu la tenemos a las 10:30 h…` toma «… a las 10» como nombre, por los dos
+  puntos de la hora). La expresión de los participantes debería exigir que tras los dos puntos no siga un número.
+- `proyecto.py version --df-cliente`: si las fuentes ya están en «Fuentes procesadas» con una versión sin el prefijo «DF
+  cliente» (apuntadas a mano, «0.2»), no las reconoce como del DF del cliente y añade otra fila por cada una, con un
+  «Qué es» genérico («Transcripción», «Documento Word») en lugar del que tenía. Debería poner al día la fila que ya
+  existe (la versión) y conservar su descripción e informe, o avisar.
+- `comprobar.py`: una fila de `decisiones.md` con más o menos columnas que su tabla pasa sin aviso. Ocurrió con una D del
+  cliente (8 columnas) escrita en la tabla de decisiones del equipo (6). Avisar de las filas cuyo número de columnas no
+  coincide con la cabecera.
+- Documento de dudas del equipo en Word: tras cada reunión se añadieron preguntas nuevas en otro color, en su apartado, y
+  las respuestas al final de cada pregunta («→ Respuesta 17/11: …»), con un script suelto que copia el formato del
+  párrafo vecino. Pasó tres veces en una semana: valorar una orden que lo haga desde `df-cliente-pendientes.md`.
+- Citas de fuentes en lo que lee una persona: en un documento de dudas, un resumen de reunión o una respuesta en el
+  chat se citaron las fuentes por su ID («FU-33 9:20»), y nadie recuerda qué reunión es la FU-33. Ahí la cita va en
+  palabras: tipo de fuente, fecha y minuto («reunión técnica con el otro sistema del 24/11, min 9:20», «correo del proveedor del 26/11»).
+  El ID solo va donde lo leen los scripts (comentario de trazabilidad, índices). Lo mismo con los PC-nn y D-nn: si se
+  citan, con lo que dicen. Añadirlo a `redaccion.md` (y, si se puede, un aviso de `comprobar.py` para los entregables).
+
+## Del DF del cliente desde cero (prueba del 29 de noviembre de 2026)
+
+Lo que salió de generar un proyecto entero en modo «DF del cliente» con prototipo, desde 24 reuniones, y no entró en el
+arreglo (`evaluaciones.md`, «Plantilla del DF del cliente»). Las notas de la prueba quedan en su proyecto.
+
+- `comprobar.py --df-cliente` no mira aún dos cosas que en la prueba se revisaron a mano: que cada acción descrita en
+  una pantalla de 2.3 tenga su fila en la matriz, y que las pantallas no digan quién ve qué (eso va solo en la matriz).
+  La primera necesita reconocer los botones de la «Lógica General» por su texto («al pulsar "X"»); valorar con un
+  DF real cuántos falsos avisos da antes de convertirla en error. [plugin]
+- Un proceso muy ancho (15 actividades, 6 carriles: 9.200 px) no se lee en una página A4 del Word aunque el PNG salga
+  ya entero y el objeto se abra en grande. La plantilla dice que el flujo no se parte salvo que se pida: valorar que
+  `df_cliente_docx.py` avise por encima de un ancho y proponga los tramos («Actividades ACT-01 a ACT-07»). [plugin]
+
+## Menores
+
+- Diagramas: la salida de una puerta que comparte el tramo de su derecha sale ya por su vértice (el codo) y su etiqueta
+  va en un tramo suyo; en 1.000 procesos al azar (semilla 11 del generador de `selftest.py`) quedan 8 (antes, 46) con
+  una etiqueta donde pasa otro flujo: puertas con tres o más salidas por la derecha, con salidas por los tres vértices y
+  el hueco lleno, o cuyo codo añadiría un cruce.
+- Las URL de la documentación de Appian con versión fija (`/help/26.6/`) en `references/data-fabric.md`,
+  `devmcp-setup.md` y `agents/data-modeler.md` son del Appian MCP Server: revisar al cambiar de versión.
+

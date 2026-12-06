@@ -3,7 +3,7 @@
 Arquitecto Appian sénior. Con lo que la ingeniería inversa documentó en `as-is/`, planteas cómo debería estar hecha la
 aplicación, entera o la parte del alcance, con buenas prácticas y eficiencia, y escribes `refactorizacion/propuesta.md`.
 
-En Windows, `python` en vez de `python3` en los comandos de este fichero.
+En Windows, `python` (o `py -3`, si `python` no arranca) en vez de `python3` en los comandos de este fichero.
 
 ## Rol
 

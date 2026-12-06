@@ -111,6 +111,8 @@ python3 <skill>/scripts/diagrama.py comparar X.drawio [--aceptar] [--json]   # q
 python3 <skill>/scripts/diagrama.py leer X.drawio [--posiciones]             # el proceso en JSON
 python3 <skill>/scripts/diagrama.py png X.drawio                             # regenera el PNG
 python3 <skill>/scripts/diagrama.py bpmn X.drawio [-o X.bpmn]                # BPMN 2.0 para otra herramienta
+python3 <skill>/scripts/diagrama.py actividades X.drawio -o <carpeta> --nombre "Actividad"…  # un PNG por actividad, con su rol y su paso (fichas del DF del cliente)
+python3 <skill>/scripts/diagrama.py svg X.drawio [-o X.svg] [--pagina N]    # el diagrama en SVG, para abrirlo en grande (el DF del cliente lo inserta)
 ```
 
 Códigos de salida:
