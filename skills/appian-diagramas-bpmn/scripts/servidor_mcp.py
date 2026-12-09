@@ -26,8 +26,10 @@ _PROCESO = {"type": "object", "description": "El proceso en el formato de la ski
             "proceso por pestaña, para un .drawio con una pestaña por fase."}
 _RUTA_PROCESO = {"type": "string", "description": "Ruta de un .json con el proceso. En lugar de «proceso»."}
 _DRAWIO = {"type": "string", "description": "Ruta del .drawio."}
-_COLOCACION = {"type": "string", "enum": ["auto", "mermaid", "capas"], "description": "Cómo se colocan los pasos. "
-               "Por defecto, auto: prueba Mermaid y por capas y se queda con la que deja menos cruces."}
+_COLOCACION = {"type": "string", "enum": ["auto", "drawio", "mermaid", "capas", "elegir"],
+               "description": "Cómo se colocan los pasos. Por defecto, auto: el orden y las columnas los decide el motor "
+               "de draw.io y los carriles, la herramienta (sin navegador, por capas). «elegir» prueba Mermaid y por "
+               "capas y se queda con la que deja menos cruces."}
 
 HERRAMIENTAS = [
     {"name": "validar",

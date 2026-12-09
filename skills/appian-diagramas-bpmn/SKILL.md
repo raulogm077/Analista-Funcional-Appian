@@ -15,7 +15,7 @@ Esta skill es dueña del dibujo de los procesos y de su formato. El contenido (q
 2. **Busca el diagrama aprobado** del mismo proceso (`.vsdx`, `.drawio`, `.bpmn`, un DF en Word) en la carpeta del proyecto y en la de la que cuelga. Si lo hay, compara antes su fecha con la de las fuentes y di qué caso aplica: si las fuentes son posteriores y lo rediseñan, mandan ellas y del aprobado salen los nombres; si no, es la referencia: `importar` un `.vsdx` o un `.bpmn` y usa las fuentes solo para lo que cambió (`references/fuentes.md`). Si las fuentes citan un DF que no está, pídelo antes de dibujar o, si no puedes esperar, entrega un «Borrador sin el DF».
 3. **Escribe el JSON** del proceso («Formato del proceso») con las reglas de `references/buen-proceso.md`. Lo que no dice ninguna fuente va en `supuesto`. Si tiene fases que el cliente ve por separado, una pestaña por fase (`paginas`, en `references/formato.md`).
 4. **`validar` y `crear`** («Órdenes»). Corrige los avisos de estructura antes de entregar.
-5. **Mira el PNG.** Si algo queda apretado o cruzado, acorta una etiqueta o prueba la otra colocación (`--colocacion`).
+5. **Mira el PNG.** Si algo queda apretado o cruzado, acorta una etiqueta o prueba otra colocación (`--colocacion`).
 6. **Responde** con las fuentes, los supuestos que listó `crear`, lo pendiente de validar, los avisos que queden sin corregir con el motivo (por ejemplo, el nombre viene así del aprobado) y, por cada puerta, la salida que ninguna fuente explica. Si hay diagrama aprobado, `comparar --con` y da la tabla de diferencias.
 7. **Después:** un cambio del análisis, con `actualizar` («Cambiar un proceso»); lo que se cambie en draw.io con el usuario, con `comparar` («Edición en una reunión»).
 
@@ -118,7 +118,7 @@ python3 <skill>/scripts/diagrama.py importar X.vsdx [-o X.json]              # u
 python3 <skill>/scripts/diagrama.py comparar X.drawio --con aprobado.vsdx    # qué cambia respecto al aprobado
 ```
 
-`crear` y `actualizar` colocan con Mermaid y por capas y se quedan con la que deja menos cruces; `--colocacion mermaid|capas` fuerza una (ver `references/colocacion.md`).
+`crear` y `actualizar` colocan con el motor de draw.io: el orden y las columnas de los pasos los decide draw.io y los carriles, la herramienta. `--colocacion mermaid|capas` fuerza otra y `--colocacion elegir` prueba Mermaid y por capas y se queda con la que deja menos cruces (ver `references/colocacion.md`).
 
 Códigos de salida:
 - **0:** todo ha ido bien.
@@ -149,7 +149,7 @@ Códigos de salida:
 El plugin arranca este motor como servidor MCP `diagramas` (`.mcp.json`, con `scripts/servidor_mcp.py`), con `uv` y el Python del equipo, que es el que tiene Playwright (`UV_PYTHON_PREFERENCE=system`). Si uv no encuentra ninguno, usa uno suyo: el servidor funciona, pero sin Playwright los diagramas salen sin PNG. Sin `uv` no arranca; la skill dibuja igual con `diagrama.py`. Otra skill o un proyecto que necesite dibujar un proceso usa sus herramientas, `mcp__diagramas__validar`, `crear`, `actualizar`, `leer`, `comparar`, `importar`, `png` y `bpmn`, en lugar de llamar a `diagrama.py` por su ruta. Son las mismas órdenes, con las mismas reglas y el mismo trabajo de esta skill («Cómo se trabaja»):
 
 - El proceso o los cambios van como objeto (`proceso`, `cambios`) o como ruta (`ruta_proceso`, `ruta_cambios`). Con el proceso como objeto, `crear` necesita `destino` (carpeta o ruta `.drawio`). Un libro con `paginas` da un `.drawio` con una pestaña por fase.
-- `colocacion` (`auto`, `mermaid` o `capas`) en `crear` y `actualizar`; `con` en `comparar`, para el diagrama aprobado.
+- `colocacion` (`auto`, que es la de draw.io, `drawio`, `mermaid`, `capas` o `elegir`) en `crear` y `actualizar`; `con` en `comparar`, para el diagrama aprobado.
 - Las rutas relativas son desde la carpeta en la que arrancó el servidor; la respuesta dice la ruta absoluta de lo escrito.
 - Lo que devuelve es la salida de `diagrama.py`, con sus supuestos y avisos. Un error marca el resultado como error; sin navegador, avisa «sin PNG» y lo demás queda hecho.
 - `forzar` y `recolocar`: pregunta antes de usarlos.
@@ -225,7 +225,7 @@ No leas el XML del `.drawio`, que es largo y caro. Usa `leer`, que devuelve el p
 
 El plugin ya comprueba los requisitos al empezar la sesión, una vez por versión. Solo si una orden sale con 2, ejecuta `python3 <skill>/../../requisitos.py --skill appian-diagramas-bpmn`, que dice qué falta, qué se pierde y cómo se instala; díselo al usuario una vez y sigue. Sin `requisitos.py` (copia suelta), sigue sin comprobar.
 
-Para la imagen hacen falta Playwright y un navegador. Con navegador, los pasos se colocan con el motor de carriles de Mermaid o por capas, la que quede mejor (los tramos, siempre por capas). Sin él se hace todo menos la imagen: los pasos se colocan por capas, de izquierda a derecha, con un carril por perfil y sin que nada se pise. `DIAGRAMAS_SIN_NAVEGADOR=1` simula que no hay navegador.
+Para la imagen hacen falta Playwright y un navegador. Con navegador, los pasos se colocan con el motor de draw.io que va en el visor (los tramos, siempre por capas). Sin él se hace todo menos la imagen: los pasos se colocan por capas, de izquierda a derecha, con un carril por perfil y sin que nada se pise. `DIAGRAMAS_SIN_NAVEGADOR=1` simula que no hay navegador.
 
 El diagrama no sale del equipo. El motor de colocación (Mermaid, licencia MIT), el visor de draw.io (licencia Apache 2.0) y los pictogramas de las tareas (Lucide, licencia ISC) van en `assets/`. Solo se escribe junto al `.drawio`: ni temporales ni `__pycache__` fuera de ahí.
 
@@ -249,4 +249,4 @@ python3 <skill>/scripts/mermaid.py --md documento.md [otro.md …]          # va
 - `references/fuentes.md`: sacar el proceso de reuniones, transcripciones y un DF; partir del aprobado; importar un Visio o un BPMN; comparar con el aprobado.
 - `references/buen-proceso.md`: cómo se nombran las tareas, las puertas, los inicios y fines, los avisos, los perfiles y los carriles por sistema.
 - `references/formato.md`: tramos, posiciones, datos de Appian, pestañas por fase y el aspecto del dibujo.
-- `references/colocacion.md`: cómo se coloca, cómo elige entre Mermaid y por capas, y los límites (varias páginas, pools, mensajes, eventos de borde).
+- `references/colocacion.md`: cómo se coloca (draw.io, Mermaid o por capas) y los límites (varias páginas, pools, mensajes, eventos de borde).

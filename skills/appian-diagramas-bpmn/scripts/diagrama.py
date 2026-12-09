@@ -214,7 +214,54 @@ def _geometria_por_posiciones(proc):
     return geo
 
 
-COLOCACIONES = ("auto", "mermaid", "capas")
+COLOCACIONES = ("auto", "drawio", "mermaid", "capas", "elegir")
+_NOMBRE_COLOCACION = {"mermaid": "con Mermaid", "capas": "por capas", "drawio": "con el motor de draw.io"}
+
+
+def _geometria_drawio(proc, centros):
+    """La geometría de la colocación mixta: la columna de cada paso, del motor de draw.io; su carril, el del proceso.
+    Dentro de un carril, dos pasos que se pisarían a lo ancho (con su ancho real y un margen) van en filas distintas,
+    en el orden vertical que les dio draw.io."""
+    margen = 15                   # menos de la mitad del hueco entre columnas de draw.io (80)
+    fila_alto = 160               # entre dos filas cabe un desvío por debajo del nombre de un evento (dos líneas)
+    desvio = 95                   # el desvío, por debajo del centro de su fila: deja sitio a su etiqueta
+    x0 = min(c[0] - dm.TAM[p["tipo"]][0] / 2 for p in proc["pasos"] for c in [centros[p["id"]]])
+    geo = {"carriles": {}, "pasos": {}, "flujos": []}
+    y = 0
+    for c in proc["carriles"]:
+        filas = {}                                       # fila -> [(izquierda, derecha)]
+        pasos = sorted((p for p in proc["pasos"] if p["carril"] == c),
+                       key=lambda p: (centros[p["id"]][1], centros[p["id"]][0]))
+        for p in pasos:
+            w = dm.TAM[p["tipo"]][0]
+            cx = dm.CABECERA + 40 + (centros[p["id"]][0] - x0)
+            izq, der = cx - w / 2 - margen, cx + w / 2 + margen
+            fila = 0
+            while any(izq < d and i < der for i, d in filas.get(fila, [])):
+                fila += 1
+            filas.setdefault(fila, []).append((izq, der))
+            geo["pasos"][p["id"]] = (cx, fila)
+        h = max(dm.ALTO_CARRIL, 30 + fila_alto * (len(filas) or 1))
+        for p in pasos:
+            cx, fila = geo["pasos"][p["id"]]
+            geo["pasos"][p["id"]] = (cx, y + 70 + fila_alto * fila)
+        geo["carriles"][c] = (y, h)
+        y += h
+    geo["ancho"] = max(cx + dm.TAM[p["tipo"]][0] / 2 for p in proc["pasos"] for cx in [geo["pasos"][p["id"]][0]]) + 60
+    # trazado inicial: recto entre dos pasos de la misma fila si no hay nada en medio; si lo hay, por debajo de la fila. Así, al colocar los nombres, cada evento y cada puerta saben por qué lado pasan flujos.
+    pos = geo["pasos"]
+    flujos = []
+    for f in proc["flujos"]:
+        if f["de"] in pos and f["a"] in pos and f["de"] != f["a"] and abs(pos[f["de"]][1] - pos[f["a"]][1]) < 1:
+            (xa, ya), xb = pos[f["de"]], pos[f["a"]][0]
+            en_medio = any(abs(y2 - ya) < 1 and min(xa, xb) < x2 < max(xa, xb)
+                           for pid, (x2, y2) in pos.items() if pid not in (f["de"], f["a"]))
+            bajo = ya + desvio                       # por debajo del nombre de dos líneas de un evento de la fila
+            flujos.append([(xa, bajo), (xb, bajo)] if en_medio else [])
+        else:
+            flujos.append([])
+    geo["flujos"] = flujos
+    return geo
 
 
 def defectos_colocacion(proc, geo):
@@ -228,12 +275,27 @@ def defectos_colocacion(proc, geo):
 
 
 def _motor(procs, por_capas=False, modo="auto"):
-    """Geometría ajustada de cada proceso. Con «auto» (lo normal) se colocan de las dos maneras, con el motor de
-    Mermaid y por capas, y se queda la que menos se cruza y menos va hacia atrás (si empatan, la de Mermaid). Sin
-    navegador, o con «capas», solo por capas; con «mermaid», solo Mermaid. Cada geometría lleva en «modo» la elegida."""
+    """Geometría ajustada de cada proceso. Con «auto» (lo normal), la colocación mixta: el orden y la columna de cada
+    paso, del motor jerárquico de draw.io, y su carril, de la herramienta; sin navegador, por capas. Con «drawio»,
+    «mermaid» o «capas» se fuerza una. Con «elegir», las de Mermaid y por capas, y se queda la que menos se cruza y
+    menos va hacia atrás (si empatan, la de Mermaid). Cada geometría lleva en «modo» la que se usó."""
     eventos = dm.FORMAS_EVENTO
     if por_capas:
         modo = "capas"
+    if modo in ("auto", "drawio"):
+        try:
+            centros = navegador.colocar_drawio_varios(procs, dm.TAM)
+        except navegador.SinNavegador:
+            if modo == "drawio":
+                raise
+            modo = "capas"
+        else:
+            salida = []
+            for p, c in zip(procs, centros):
+                geo = colocacion.ajustar(p, _geometria_drawio(p, c), dm.TAM, eventos, dm.PUERTAS, dm.CABECERA)
+                geo["modo"] = "drawio"
+                salida.append(geo)
+            return salida
     mermaid = None
     if modo != "capas":
         try:
@@ -247,7 +309,7 @@ def _motor(procs, por_capas=False, modo="auto"):
         if mermaid is not None:
             opciones.append(("mermaid", colocacion.ajustar(p, mermaid[i], dm.TAM, eventos, dm.PUERTAS,
                                                              dm.CABECERA)))
-        if mermaid is None or modo == "auto":
+        if mermaid is None or modo == "elegir":
             opciones.append(("capas", colocacion.ajustar(p, colocacion.por_capas(p, eventos, dm.PUERTAS,
                                                                                               dm.CABECERA),
                                                            dm.TAM, eventos, dm.PUERTAS, dm.CABECERA)))
@@ -308,7 +370,7 @@ def crear(a):
         return 1
     modo = paginas[0][1].get("modo")
     print(f"OK {drawio}" + (f" ({len(paginas)} tramos)" if len(paginas) > 1 else "")
-          + (f" (colocado {'con Mermaid' if modo == 'mermaid' else 'por capas'})" if modo else "") + f"\n   {js}")
+          + (f" (colocado {_NOMBRE_COLOCACION.get(modo, 'por capas')})" if modo else "") + f"\n   {js}")
     for linea in _tramos(drawio):
         print(linea)
     _listar_supuestos(proc)

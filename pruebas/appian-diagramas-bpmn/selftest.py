@@ -8,7 +8,7 @@ etiquetas, los tipos de inicio y tarea, el flujo por defecto, los participantes 
 ancho del PNG. Comprueba también lo que se hace sin navegador, un proceso que no cabe en una página (tramos), que la
 colocación por capas no dibuje conexiones falsas ni deje las etiquetas pegadas a la flecha, que la etiqueta de cada
 salida de una puerta vaya sobre un tramo suyo (también en 1.170 procesos al azar), que la línea de una nota no cruce la
-etiqueta de su paso, que ninguna etiqueta de flujo pise nada (con Mermaid y sin navegador), el temporizador que
+etiqueta de su paso, que ninguna etiqueta de flujo pise nada (con navegador, colocado con draw.io, y sin él), el temporizador que
 interrumpe, los avisos sin capa, el error suelto en BPMN, el aspecto de las tarjetas y la cuadrícula (y que los .drawio de
 antes se sigan leyendo) y las salidas de una puerta en abanico, sin cruzarse.
 Sale con 0 si todo va bien (tarda unos tres minutos).
@@ -712,11 +712,15 @@ def etiquetas_que_no_se_pisan(tmp, env=None):
     sus etiquetas ni dos mensajes entre el mismo paso y el mismo participante (etiquetas_flujo.json)."""
     sin = env is not None
     mal = []
+    motores = set()
     for origen in sorted((AQUI / "datos").glob("*.json")):
         d = tmp / origen.stem / f"{origen.stem}.drawio"
-        run("crear", origen, "-o", d, esperado=2 if sin else 0, env=env)
+        out = run("crear", origen, "-o", d, esperado=2 if sin else 0, env=env)
+        motores |= set(re.findall(r"\(colocado ([^)]*)\)", out))
         mal += [f"{origen.stem}: {m}" for m in etiquetas_de_flujo_pisadas(d)]
-    check(not mal, ("sin navegador" if sin else "con Mermaid") + ": ninguna etiqueta de flujo pisa a otra, a una forma, "
+    if not sin:
+        check(motores == {"con el motor de draw.io"}, f"crear: por defecto coloca con el motor de draw.io ({motores})")
+    check(not mal, ("sin navegador" if sin else "con draw.io") + ": ninguna etiqueta de flujo pisa a otra, a una forma, "
           "a la etiqueta de un evento o una puerta ni a una nota " + "; ".join(mal))
 
 

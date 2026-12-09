@@ -197,6 +197,52 @@ def colocar(proc, eventos, puertas, cabecera):
     return colocar_varios([proc], eventos, puertas, cabecera)[0]
 
 
+# ---------------------------------------------------------------- colocación con el motor de draw.io
+# El motor jerárquico de draw.io («Organizar → Diseño → Flujo horizontal»), el del visor que ya pinta el PNG: decide el
+# orden y la columna de cada paso. Su motor de carriles (mxSwimlaneLayout) trata los carriles como una secuencia en un
+# solo sentido y descoloca los flujos que vuelven a un carril anterior, así que los carriles los pone la herramienta.
+_JS_COLOCAR_DRAWIO = """(d) => {
+  const out = document.getElementById('out'); out.innerHTML = '';
+  const div = document.createElement('div'); out.appendChild(div);
+  const graph = new Graph(div); const model = graph.getModel(); const raiz = graph.getDefaultParent();
+  const res = [];
+  for (const proc of d.procs) {
+    model.clear();
+    const celdas = {};
+    model.beginUpdate();
+    try {
+      proc.pasos.forEach(p => { celdas[p.id] = graph.insertVertex(graph.getDefaultParent(), null, '', 0, 0, p.w, p.h); });
+      proc.flujos.forEach(f => { if (celdas[f[0]] && celdas[f[1]] && f[0] != f[1])
+        graph.insertEdge(graph.getDefaultParent(), null, '', celdas[f[0]], celdas[f[1]]); });
+      const motor = new mxHierarchicalLayout(graph, mxConstants.DIRECTION_WEST);
+      motor.interRankCellSpacing = d.entre_columnas; motor.intraCellSpacing = d.entre_filas;
+      motor.execute(graph.getDefaultParent());
+    } finally { model.endUpdate(); }
+    const centros = {};
+    proc.pasos.forEach(p => { const g = model.getGeometry(celdas[p.id]); centros[p.id] = [g.x + g.width / 2, g.y + g.height / 2]; });
+    res.push(centros);
+  }
+  out.innerHTML = '';
+  return res;
+}"""
+
+
+def colocar_drawio_varios(procs, tam):
+    """Centro de cada paso según el motor jerárquico de draw.io, de izquierda a derecha y sin carriles: {id: (x, y)}
+    por proceso, en una sola sesión del navegador. Los flujos de mensaje (con un participante externo) no cuentan."""
+    datos = {"entre_columnas": 80, "entre_filas": 30, "procs": [
+        {"pasos": [{"id": p["id"], "w": tam[p["tipo"]][0], "h": tam[p["tipo"]][1]} for p in proc["pasos"]],
+         "flujos": [[f["de"], f["a"]] for f in proc["flujos"]]} for proc in procs]}
+    sp = _playwright()
+    with sp() as p:
+        b, pg = _pagina(p, ancho=3000, alto=2000, escala=1)
+        try:
+            pg.add_script_tag(content=VIEWER_JS.read_text(encoding="utf-8"))
+            return [{k: tuple(v) for k, v in c.items()} for c in pg.evaluate(_JS_COLOCAR_DRAWIO, datos)]
+        finally:
+            cerrar(b)
+
+
 # ---------------------------------------------------------------- PNG con el visor de draw.io
 _JS_PINTAR = """(xml) => new Promise(ok => {
   const out = document.getElementById('out');
