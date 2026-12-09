@@ -3,6 +3,19 @@
     "appian-docs": {
       "type": "http",
       "url": "https://appian-docs-public.mcp.kapa.ai"
+    },
+    "diagramas": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--no-project",
+        "--python",
+        ">=3.9",
+        "${CLAUDE_PLUGIN_ROOT}/skills/appian-diagramas-bpmn/scripts/servidor_mcp.py"
+      ],
+      "env": {
+        "UV_PYTHON_PREFERENCE": "system"
+      }
     }
   }
 }
