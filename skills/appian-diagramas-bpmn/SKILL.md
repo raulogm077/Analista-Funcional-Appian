@@ -146,7 +146,7 @@ Códigos de salida:
 
 ## Servidor MCP
 
-El plugin arranca este motor como servidor MCP `diagramas` (`.mcp.json`, con `scripts/servidor_mcp.py`), con `uv` y el Python del equipo (`UV_PYTHON_PREFERENCE=only-system`), que es el que tiene Playwright. Sin `uv` no arranca; la skill dibuja igual con `diagrama.py`. Otra skill o un proyecto que necesite dibujar un proceso usa sus herramientas, `mcp__diagramas__validar`, `crear`, `actualizar`, `leer`, `comparar`, `importar`, `png` y `bpmn`, en lugar de llamar a `diagrama.py` por su ruta. Son las mismas órdenes, con las mismas reglas y el mismo trabajo de esta skill («Cómo se trabaja»):
+El plugin arranca este motor como servidor MCP `diagramas` (`.mcp.json`, con `scripts/servidor_mcp.py`), con `uv` y el Python del equipo, que es el que tiene Playwright (`UV_PYTHON_PREFERENCE=system`). Si uv no encuentra ninguno, usa uno suyo: el servidor funciona, pero sin Playwright los diagramas salen sin PNG. Sin `uv` no arranca; la skill dibuja igual con `diagrama.py`. Otra skill o un proyecto que necesite dibujar un proceso usa sus herramientas, `mcp__diagramas__validar`, `crear`, `actualizar`, `leer`, `comparar`, `importar`, `png` y `bpmn`, en lugar de llamar a `diagrama.py` por su ruta. Son las mismas órdenes, con las mismas reglas y el mismo trabajo de esta skill («Cómo se trabaja»):
 
 - El proceso o los cambios van como objeto (`proceso`, `cambios`) o como ruta (`ruta_proceso`, `ruta_cambios`). Con el proceso como objeto, `crear` necesita `destino` (carpeta o ruta `.drawio`). Un libro con `paginas` da un `.drawio` con una pestaña por fase.
 - `colocacion` (`auto`, `mermaid` o `capas`) en `crear` y `actualizar`; `con` en `comparar`, para el diagrama aprobado.

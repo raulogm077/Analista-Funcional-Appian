@@ -14,7 +14,7 @@
         "${CLAUDE_PLUGIN_ROOT}/skills/appian-diagramas-bpmn/scripts/servidor_mcp.py"
       ],
       "env": {
-        "UV_PYTHON_PREFERENCE": "only-system"
+        "UV_PYTHON_PREFERENCE": "system"
       }
     }
   }
