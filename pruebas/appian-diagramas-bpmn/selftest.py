@@ -2241,12 +2241,76 @@ def crear_sin_json(tmp):
           "crear: si no puede guardar el .json, no deja el .drawio a medias")
 
 
+def servidor_mcp(tmp):
+    """servidor_mcp.py: el motor como servidor MCP por stdio. Se presenta, lista las ocho órdenes, dibuja un proceso
+    pasado como objeto con una ruta relativa a su carpeta, lo cambia (con la colocación por capas) y lo lee, lo compara
+    con su propio JSON, lo exporta a BPMN y lo vuelve a importar, marca los errores como error (también una colocación que no existe), no se cae con una línea que
+    no es JSON y no deja temporales."""
+    tmp.mkdir(parents=True)
+    temporales = tmp / "temporales"
+    temporales.mkdir()
+    proc = json.loads(EJEMPLO.read_text(encoding="utf-8"))
+    drawio = "diagramas/solicitud.drawio"
+    llama = lambda i, n, a: {"jsonrpc": "2.0", "id": i, "method": "tools/call", "params": {"name": n, "arguments": a}}
+    mensajes = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18",
+                 "capabilities": {}, "clientInfo": {"name": "selftest", "version": "1"}}},
+                {"jsonrpc": "2.0", "method": "notifications/initialized"},
+                {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+                llama(3, "crear", {"proceso": proc, "destino": drawio}),
+                llama(4, "actualizar", {"drawio": drawio, "cambios": {"cambios": [
+                    {"poner": {"id": "ACT-01", "nombre": "Registrar la solicitud"}}]}, "colocacion": "capas"}),
+                llama(5, "leer", {"drawio": drawio}),
+                llama(6, "crear", {"proceso": proc}),
+                llama(7, "leer", {"drawio": "no-existe.drawio"}),
+                llama(8, "comparar", {"drawio": drawio, "con": "diagramas/solicitud.json"}),
+                llama(9, "crear", {"proceso": proc, "destino": "otro.drawio", "colocacion": "a ojo"}),
+                llama(10, "bpmn", {"drawio": drawio, "salida": "diagramas/solicitud.bpmn"}),
+                llama(11, "importar", {"fichero": "diagramas/solicitud.bpmn", "salida": "importado/solicitud.json"})]
+    entrada = "\n".join(json.dumps(m, ensure_ascii=False) for m in mensajes) + "\nesto no es JSON\n"
+    r = subprocess.run([sys.executable, str(SCRIPTS / "servidor_mcp.py")], input=entrada, capture_output=True,
+                       text=True, encoding="utf-8", cwd=tmp, env=entorno(sin_navegador=True, temporales=temporales),
+                       timeout=600)
+    try:
+        resp = {m.get("id"): m for m in map(json.loads, r.stdout.splitlines())}
+    except json.JSONDecodeError:
+        check(False, "servidor MCP: cada línea de la salida es JSON\n" + r.stdout + r.stderr)
+        return
+    def comprueba(cond, txt, salida=""):  # la salida del servidor, solo si falla
+        check(cond, txt + ("" if cond or not salida else "\n" + salida))
+
+    texto = lambda i: "".join(c["text"] for c in resp.get(i, {}).get("result", {}).get("content", []))
+    error = lambda i: resp.get(i, {}).get("result", {}).get("isError")
+    comprueba(resp.get(1, {}).get("result", {}).get("serverInfo", {}).get("name") == "diagramas" and len(resp) == 12,
+          "servidor MCP: se presenta y responde a cada petición, no a la notificación", r.stdout + r.stderr)
+    nombres = [h["name"] for h in resp.get(2, {}).get("result", {}).get("tools", [])]
+    comprueba(nombres == ["validar", "crear", "actualizar", "leer", "comparar", "importar", "png", "bpmn"],
+          f"servidor MCP: lista las ocho órdenes ({nombres})")
+    comprueba(not error(3) and (tmp / drawio).is_file() and (tmp / "diagramas" / "solicitud.json").is_file()
+          and str((tmp / drawio).resolve()) in texto(3),
+          "servidor MCP: crear con el proceso como objeto y ruta relativa, y dice la ruta absoluta", texto(3))
+    comprueba(not error(4) and not error(5) and "Registrar la solicitud" in texto(5),
+          "servidor MCP: actualizar y leer", texto(4) + texto(5))
+    comprueba(error(6) and "destino" in texto(6) and error(7) is True and error(9) and "colocacion" in texto(9)
+          and not (tmp / "otro.drawio").exists(),
+          "servidor MCP: los errores se marcan como error", texto(6) + texto(7) + texto(9))
+    comprueba(8 in resp and "result" in resp[8], "servidor MCP: comparar con una referencia (con)", texto(8))
+    importado = tmp / "importado" / "solicitud.json"
+    comprueba(not error(10) and not error(11) and importado.is_file()
+              and len(json.loads(importado.read_text(encoding="utf-8"))["pasos"]) == len(proc["pasos"]),
+              "servidor MCP: bpmn e importar de vuelta, con los mismos pasos", texto(10) + texto(11))
+    check(resp.get(None, {}).get("error", {}).get("code") == -32700,
+          "servidor MCP: una línea que no es JSON no lo tumba")
+    sobra = [p.name for p in temporales.iterdir()]
+    check(not sobra, "servidor MCP: no deja temporales" + (": " + ", ".join(sobra) if sobra else ""))
+
+
 def main_sin_navegador():
     """Con DIAGRAMAS_SIN_NAVEGADOR=1, lo que se puede hacer sin navegador: dibujar el .drawio (también en tramos),
     leerlo, compararlo, exportar el BPMN y validar."""
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="diagramas-sin-navegador-"))
     try:
         sin_navegador(tmp / "sin")
+        servidor_mcp(tmp / "servidor mcp")
         resolucion_png(tmp / "resolucion")
         conexiones(tmp / "conexiones")
         etiquetas_de_puertas(tmp / "etiquetas")
@@ -2294,6 +2358,7 @@ def main():
     try:
         # sin navegador y procesos que no caben en una página
         sin_navegador(tmp / "sin")
+        servidor_mcp(tmp / "servidor mcp")
         resolucion_png(tmp / "resolucion")
         conexiones(tmp / "conexiones")
         etiquetas_de_puertas(tmp / "etiquetas")

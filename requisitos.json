@@ -115,12 +115,12 @@
   {
     "id": "uv",
     "nombre": "uv",
-    "skills": ["appian-reverse-engineering"],
+    "skills": ["appian-diagramas-bpmn", "appian-reverse-engineering"],
     "imprescindible": false,
     "bloquea": ["appian-reverse-engineering"],
     "solo_pruebas": false,
-    "para": "Arrancar el Dev MCP y el extractor, con Python 3.10 o superior y el SDK mcp",
-    "sin_el": "No se puede usar ingeniería inversa",
+    "para": "Arrancar el Dev MCP y el extractor, con Python 3.10 o superior y el SDK mcp, y el servidor MCP «diagramas» con el Python del equipo",
+    "sin_el": "No se puede usar ingeniería inversa, y el servidor MCP «diagramas» no arranca (la skill de diagramas dibuja igual con sus scripts)",
     "instalar": {
       "windows": "`powershell -ExecutionPolicy ByPass -c \"irm https://astral.sh/uv/install.ps1 | iex\"`",
       "macos": "`curl -LsSf https://astral.sh/uv/install.sh | sh`",

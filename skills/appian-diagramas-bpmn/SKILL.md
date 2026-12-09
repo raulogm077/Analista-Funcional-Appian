@@ -144,6 +144,16 @@ Códigos de salida:
 - `crear` no sobrescribe un `.drawio` que ya existe; para cambiarlo, `actualizar`.
 - `crear --forzar` y `actualizar --forzar` descartan lo que se haya hecho a mano en draw.io. Pregunta antes de usarlos.
 
+## Servidor MCP
+
+El plugin arranca este motor como servidor MCP `diagramas` (`.mcp.json`, con `scripts/servidor_mcp.py`), con `uv` y el Python del equipo (`UV_PYTHON_PREFERENCE=only-system`), que es el que tiene Playwright. Sin `uv` no arranca; la skill dibuja igual con `diagrama.py`. Otra skill o un proyecto que necesite dibujar un proceso usa sus herramientas, `mcp__diagramas__validar`, `crear`, `actualizar`, `leer`, `comparar`, `importar`, `png` y `bpmn`, en lugar de llamar a `diagrama.py` por su ruta. Son las mismas órdenes, con las mismas reglas y el mismo trabajo de esta skill («Cómo se trabaja»):
+
+- El proceso o los cambios van como objeto (`proceso`, `cambios`) o como ruta (`ruta_proceso`, `ruta_cambios`). Con el proceso como objeto, `crear` necesita `destino` (carpeta o ruta `.drawio`). Un libro con `paginas` da un `.drawio` con una pestaña por fase.
+- `colocacion` (`auto`, `mermaid` o `capas`) en `crear` y `actualizar`; `con` en `comparar`, para el diagrama aprobado.
+- Las rutas relativas son desde la carpeta en la que arrancó el servidor; la respuesta dice la ruta absoluta de lo escrito.
+- Lo que devuelve es la salida de `diagrama.py`, con sus supuestos y avisos. Un error marca el resultado como error; sin navegador, avisa «sin PNG» y lo demás queda hecho.
+- `forzar` y `recolocar`: pregunta antes de usarlos.
+
 ## Cambiar un proceso
 
 Pasa solo los cambios, que gasta muchos menos tokens que repetir el proceso entero. El fichero de cambios es temporal: va fuera de `<p>` (en la carpeta temporal del sistema o la de la sesión) y no se guarda; lo que queda del cambio es `X.json`.
